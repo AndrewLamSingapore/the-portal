@@ -2,7 +2,7 @@ const ECOSYSTEM_APPS={
   portal:'https://the-portal-ten.vercel.app/',
   authorityEngine:'https://authority-engine-app.vercel.app/',
   jarvis:'https://authority-engine-app.vercel.app/orqevia',
-  gamePlatform:'https://game-platform-wine-nine.vercel.app/',
+  livingWorlds:'https://living-worlds-andrew-lam-singapore.vercel.app/',
   velyqua:'https://velyqua.vercel.app/',
   skyTablet:'https://sky-tablet.vercel.app/',
   github:'https://github.com/AndrewLamSingapore'
@@ -35,15 +35,12 @@ function link(destination,label,placement){
   return a
 }
 const nav=document.createElement('nav');nav.className='ecosystem-nav';nav.setAttribute('aria-label','Lam ecosystem');
-nav.append(link('portal','The Portal','top_nav'),link('authorityEngine','Authority Engine','top_nav'),link('jarvis','ORQEVIA · 奥启维亚','top_nav'),link('gamePlatform','Living Worlds','top_nav'),link('velyqua','VELYQUA','top_nav'),link('skyTablet','Sky Tablet','top_nav'),link('github','GitHub','top_nav'));
+nav.append(link('portal','The Portal','top_nav'),link('authorityEngine','Authority Engine','top_nav'),link('jarvis','ORQEVIA · 奥启维亚','top_nav'),link('livingWorlds','Living Worlds','top_nav'),link('velyqua','VELYQUA','top_nav'),link('skyTablet','Sky Tablet','top_nav'),link('github','GitHub','top_nav'));
 const related=document.createElement('details');related.className='public-related';
 const relatedTitle=document.createElement('summary');relatedTitle.textContent='More projects by Andrew Lam';related.append(relatedTitle,nav);
 const navFooter=document.querySelector('footer');
 if(navFooter)navFooter.before(related);else document.querySelector('main')?.after(related);
-if(current==='gamePlatform'){
-  const back=link('portal','← Return to The Portal','game_return_link');back.className='ecosystem-link-subtle';document.querySelector('#play>.row>div')?.append(back);
-}
-const source = current === 'gamePlatform' ? 'game-platform' : current === 'portal' ? 'portal' : 'authority-engine';
+const source = current === 'portal' ? 'portal' : 'authority-engine';
 const contactUrl = `https://authority-engine-app.vercel.app/contact?source=${source}&intent=collaboration`;
 const contact = document.createElement('a'); contact.href = contactUrl; contact.textContent = 'Talk with Andrew ↗'; contact.className = 'ecosystem-talk'; nav.append(contact);
 const bridge = document.createElement('section'); bridge.className = 'relationship-bridge'; bridge.setAttribute('aria-label','Continue the conversation');
