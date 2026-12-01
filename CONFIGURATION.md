@@ -12,7 +12,7 @@ database-backed kill switch. It is disabled by default and fails closed:
 - `POST /api/engine/run` and `POST /api/engine/kill` require the server-side
   `PORTAL_ENGINE_TOKEN`.
 - `POST /api/engine/tick` is authorized by `CRON_SECRET` (daily Vercel Cron on
-  the Hobby plan) or by the hourly GitHub Actions trigger using
+  the Hobby plan) or by the every-four-hours GitHub Actions trigger using
   `PORTAL_ENGINE_TOKEN` as a repository secret.
 - `GET /api/engine/runs` is public and sanitised; it never exposes lease owners,
   job payloads or operational detail.
@@ -39,7 +39,7 @@ automatic increase. `POST /api/engine/model-run` reserves before any provider
 call, and `GET /api/engine/budget` reports spend publicly.
 
 As of 26 November 2026 the owner approved and activated these paid runs in
-production with the defaults above. The hourly `/api/engine/tick` runs a
+production with the defaults above. The scheduled `/api/engine/tick` runs a
 model-originated cycle when the budget allows, and suspends itself when the
 limit is reached. Expenditure and hypotheses are published in the run feed and
 the Observatory.

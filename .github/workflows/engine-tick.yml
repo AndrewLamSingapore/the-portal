@@ -2,7 +2,10 @@ name: Living Engine tick
 
 on:
   schedule:
-    - cron: '23 * * * *'
+    # Six unattended opportunities per UTC day; Vercel also has one daily tick.
+    # Stay below the owner-approved $1/day model reservation cap ($0.10/run),
+    # leaving headroom for interactive discovery without raising spend limits.
+    - cron: '23 */4 * * *'
   workflow_dispatch:
 
 permissions:

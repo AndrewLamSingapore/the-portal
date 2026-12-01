@@ -173,7 +173,7 @@ are unavailable.
 `POST /api/engine/run` and `POST /api/engine/kill` are authenticated admin
 controls (`PORTAL_ENGINE_TOKEN`); `POST /api/engine/tick` is the scheduled
 trigger authorized by `CRON_SECRET` (daily Vercel Cron on Hobby) or by the
-hourly GitHub Actions workflow using `PORTAL_ENGINE_TOKEN`. Jobs are claimed under leases,
+every-four-hours GitHub Actions workflow using `PORTAL_ENGINE_TOKEN`. Jobs are claimed under leases,
 checkpointed and audited, and the engine fails closed when disabled or killed.
 
 `GET /api/observatory` composes the public transparency centre from recorded
