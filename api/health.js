@@ -3,14 +3,13 @@ import { handlePortalSpine } from '../lib/spine-endpoint.js';
 import { handlePortfolioRelay } from '../src/lib/portfolio-relay-endpoint.js';
 import { portfolioOutboxStatus } from '../src/lib/portfolio-events.js';
 import { PRODUCT_VERSION } from '../lib/product-version.js';
-import { trustRelayHandler, postgresTrustStore } from '../src/lib/trust-relay.js';
 import { ADMISSION_POLICY } from '../lib/generation-admission.js';
 
 export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   const route = String(req.query?.route || 'health');
-  if (route === 'trust-relay') return trustRelayHandler(postgresTrustStore(db()))(req,res);
+  if (route === 'trust-relay') return res.status(410).json({ ok: false, error: 'retired_predecessor_relay', replacement: '/api/portfolio-relay' });
   if (route === 'portfolio-relay') return handlePortfolioRelay(req, res);
   if (['spine', 'autonomy', 'autonomy-latest'].includes(route)) return handlePortalSpine(req, res, route);
   if (route === 'admission') {
@@ -87,7 +86,7 @@ export default async function handler(req, res) {
   if (!database) return res.status(503).json({ ok: false, database: false, archive: false, generation_configured: generation, portfolio_relay: false, schema_version: null, product_version: PRODUCT_VERSION, revision });
   try {
     const sql = db();
-    const [artifacts, columns, participation, resultSchema, outboxStatus, trustRelayStatus] = await Promise.all([
+    const [artifacts, columns, participation, resultSchema, outboxStatus] = await Promise.all([
       findArtifacts({ limit: 1 }),
       sql`select column_name from information_schema.columns where table_schema='public' and table_name='artifacts'`,
       sql`select to_regclass('public.artifact_verdicts') as verdicts`,
@@ -97,9 +96,6 @@ export default async function handler(req, res) {
         configured: true, available: false, schema: null,
         counts: null, ready: null, oldest_ready_age_seconds: null,
       })),
-      sql`select to_regclass('public.prime_trust_relay') as relay`
-        .then(rows => ({ available: true, schema: Boolean(rows[0]?.relay) }))
-        .catch(() => ({ available: false, schema: null })),
     ]);
     const availableColumns = new Set(columns.map(row => row.column_name));
     const evidenceSchema = ['evidence_level', 'sources', 'relationships', 'experiment', 'connections', 'lifecycle', 'current_phase', 'recurrence_conditions', 'realization_signal'].every(column => availableColumns.has(column));
@@ -115,8 +111,7 @@ export default async function handler(req, res) {
         stable_spine: { configured: Boolean(process.env.PORTAL_SPINE_TOKEN), end_to_end_verified: false },
         autonomy: { enabled: process.env.PORTAL_AUTONOMY_ENABLED === '1', credential_configured: Boolean(process.env.CRON_SECRET) },
         portfolio_schedule: { credential_configured: Boolean(process.env.CRON_SECRET || process.env.PORTFOLIO_OUTBOX_TOKEN) },
-        private_reports: { publisher_status: 'not_checked_by_public_health' },
-        encrypted_relay: { configured: Boolean(process.env.PRIME_TRUST_ABEX_RELAY_TOKEN && process.env.PRIME_TRUST_VELYQUA_RELAY_TOKEN && process.env.PRIME_TRUST_ABEX_RELAY_TOKEN !== process.env.PRIME_TRUST_VELYQUA_RELAY_TOKEN), end_to_end_verified: false }
+        private_reports: { publisher_status: 'not_checked_by_public_health' }
       },
       database: true,
       archive,
@@ -126,12 +121,6 @@ export default async function handler(req, res) {
       experiment_result_schema: experimentResultSchema,
       authenticated_result_writing: authenticatedResultWriting,
       portfolio_relay: relayConfigured,
-      prime_trust_relay: {
-        role_credentials_configured: Boolean(process.env.PRIME_TRUST_ABEX_RELAY_TOKEN
-          && process.env.PRIME_TRUST_VELYQUA_RELAY_TOKEN
-          && process.env.PRIME_TRUST_ABEX_RELAY_TOKEN !== process.env.PRIME_TRUST_VELYQUA_RELAY_TOKEN),
-        ...trustRelayStatus,
-      },
       portfolio_outbox_schema: outboxStatus.schema,
       portfolio_outbox: outboxStatus,
       living_observatory: true,
