@@ -45,10 +45,6 @@ async function fixture(run, options = {}) {
       if (state.failOutbox) throw new Error('Optional outbox fixture failure');
       return result([{ outbox: state.missingOutbox ? null : 'portfolio_event_outbox' }]);
     }
-    if (query.includes("to_regclass('public.prime_trust_relay')")) {
-      if (state.failRelay) throw new Error('Optional relay fixture failure');
-      return result([{ relay: null }]);
-    }
     if (query.includes('from portal_generation_admission.credit')) {
       if (state.failAdmission) throw new Error('Admission fixture failure');
       return result([{
@@ -115,7 +111,8 @@ test('public health is read-only and independent of unconfigured portfolio crede
   assert.equal(res.body.ok, true);
   assert.equal(res.body.health_scope, 'public_portal');
   assert.equal(res.body.portfolio_relay, false);
-  assert.equal(res.body.prime_trust_relay.role_credentials_configured, false);
+  assert.equal(Object.hasOwn(res.body, 'prime_trust_relay'), false);
+  assert.equal(Object.hasOwn(res.body.integrations, 'encrypted_relay'), false);
   assert.equal(res.body.portfolio_outbox_schema, true);
   assert.equal(res.body.portfolio_outbox.available, true);
   assert.ok(queries.every(query => /^\s*select\b/i.test(query)));
@@ -142,12 +139,15 @@ test('an optional outbox failure does not fail public health or leak its error',
   assert.doesNotMatch(JSON.stringify(res.body), /fixture failure/);
 }, { failOutbox: true, allowDdl: true }));
 
-test('an optional trust relay failure is explicit without failing public health', async () => fixture(async () => {
-  const res = await request();
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.prime_trust_relay.available, false);
-  assert.equal(res.body.prime_trust_relay.schema, null);
-}, { failRelay: true, allowDdl: true }));
+test('retired trust relay is unavailable even with old role tokens and never touches the database', async () => fixture(async ({ queries }) => {
+  process.env.PRIME_TRUST_ABEX_RELAY_TOKEN = 'fixture-old-consumer';
+  process.env.PRIME_TRUST_VELYQUA_RELAY_TOKEN = 'fixture-old-producer';
+  const res = await request('POST', { route: 'trust-relay' });
+  assert.equal(res.statusCode, 410);
+  assert.deepEqual(res.body, { ok: false, error: 'retired_predecessor_relay', replacement: '/api/portfolio-relay' });
+  assert.deepEqual(queries, []);
+  assert.match(res.headers['Cache-Control'], /no-store/);
+}));
 
 test('core schema and credential gates still fail closed', async () => fixture(async ({ state }) => {
   state.allowDdl = true;
@@ -172,18 +172,15 @@ test('a core archive failure remains a failing health response', async () => fix
 test('optional probes recover on the next request without process restart', async () => fixture(async ({ state }) => {
   state.allowDdl = true;
   state.failOutbox = true;
-  state.failRelay = true;
   const unavailable = await request();
   assert.equal(unavailable.statusCode, 200);
   assert.equal(unavailable.body.portfolio_outbox.available, false);
   state.failOutbox = false;
-  state.failRelay = false;
   const recovered = await request();
   assert.equal(recovered.statusCode, 200);
   assert.equal(recovered.body.portfolio_outbox.available, true);
   assert.equal(recovered.body.portfolio_outbox.ready, 2);
   assert.equal(recovered.body.portfolio_outbox.oldest_ready_age_seconds, 7);
-  assert.equal(recovered.body.prime_trust_relay.available, true);
 }));
 
 test('invalid methods and an unconfigured database perform no database calls', async () => fixture(async ({ queries }) => {
