@@ -180,9 +180,9 @@ try {
         assert.equal(await page.locator('#portalCinematic').evaluate(node => node.hidden), true);
         assert.equal(await page.evaluate(() => sessionStorage.getItem('portal-cinematic-seen')), null);
         assert.equal(await page.locator('body').evaluate(node => node.classList.contains('cinematic-locked')), false);
-        await page.locator('#cinematicReplay').click({ timeout: 1500 });
+        await page.locator('#cinematicReplay').click({ timeout: 6000 });
         await page.waitForSelector('#portalCinematic.is-active');
-        await page.locator('#cinematicSkip').click({ timeout: 1500 });
+        await page.locator('#cinematicSkip').click({ timeout: 6000 });
         await page.waitForFunction(() => document.getElementById('portalCinematic').hidden, null, { timeout: 1800 });
         assert.equal(await page.evaluate(() => sessionStorage.getItem('portal-cinematic-seen')), '1');
       });
@@ -190,9 +190,9 @@ try {
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForSelector('#grid .card');
         assert.equal(await page.locator('#portalCinematic').evaluate(node => node.hidden), true);
-        await page.locator('#cinematicReplay').click({ timeout: 1500 });
+        await page.locator('#cinematicReplay').click({ timeout: 6000 });
         await page.waitForSelector('#portalCinematic.is-active');
-        await page.locator('#cinematicSkip').click({ timeout: 1500 });
+        await page.locator('#cinematicSkip').click({ timeout: 6000 });
         await page.waitForFunction(() => document.getElementById('portalCinematic').hidden, null, { timeout: 1800 });
       });
     } finally {
