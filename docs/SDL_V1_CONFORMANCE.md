@@ -1,12 +1,12 @@
 > Portfolio status: [STATUS.md](https://github.com/AndrewLamSingapore/orqevia/blob/main/STATUS.md) is the sole portfolio status reference. Each product owns its source, configuration, contracts and domain records. The [operational manifest](https://github.com/AndrewLamSingapore/orqevia/blob/main/governance/operational-manifest.json) provides dated ORQEVIA component and observation references; it does not establish deployment status.
 
-# Shared Design Language v1 — Personal JARVIS / Portal Conformance
+# Shared Design Language v1 — The Portal / ORQEVIA Conformance
 
 This repository implements Shared Design Language v1 concepts independently. It has no runtime dependency on VELYQUA Cloud or the Game Platform.
 
 ## Product boundary
 
-The Portal is the knowledge loop inside Personal JARVIS. It may crawl, synthesize, update internal knowledge state, generate digests, and draft content autonomously. Public publishing, spending, and other consequential external actions remain policy-governed.
+The Portal is a standalone discovery and knowledge-loop product. It may crawl, synthesize, update its own knowledge state, generate digests, and draft content within its own controls. ORQEVIA is the separate successor orchestration platform; optional cross-product integration requires explicit configuration and authorization. Public publishing, spending, and other consequential external actions remain policy-governed.
 
 ## Stable Spine contract
 

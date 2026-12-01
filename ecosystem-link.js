@@ -1,7 +1,7 @@
 const ECOSYSTEM_APPS={
   portal:'https://the-portal-ten.vercel.app/',
   authorityEngine:'https://authority-engine-app.vercel.app/',
-  jarvis:'https://authority-engine-app.vercel.app/orqevia',
+  orqevia:'https://authority-engine-app.vercel.app/orqevia',
   livingWorlds:'https://living-worlds-andrew-lam-singapore.vercel.app/',
   velyqua:'https://velyqua.vercel.app/',
   skyTablet:'https://sky-tablet.vercel.app/',
@@ -35,7 +35,7 @@ function link(destination,label,placement){
   return a
 }
 const nav=document.createElement('nav');nav.className='ecosystem-nav';nav.setAttribute('aria-label','Lam ecosystem');
-nav.append(link('portal','The Portal','top_nav'),link('authorityEngine','Authority Engine','top_nav'),link('jarvis','ORQEVIA · 奥启维亚','top_nav'),link('livingWorlds','Living Worlds','top_nav'),link('velyqua','VELYQUA','top_nav'),link('skyTablet','Sky Tablet','top_nav'),link('github','GitHub','top_nav'));
+nav.append(link('portal','The Portal','top_nav'),link('authorityEngine','Authority Engine','top_nav'),link('orqevia','ORQEVIA · 奥启维亚','top_nav'),link('livingWorlds','Living Worlds','top_nav'),link('velyqua','VELYQUA','top_nav'),link('skyTablet','Sky Tablet','top_nav'),link('github','GitHub','top_nav'));
 const related=document.createElement('details');related.className='public-related';
 const relatedTitle=document.createElement('summary');relatedTitle.textContent='More projects by Andrew Lam';related.append(relatedTitle,nav);
 const navFooter=document.querySelector('footer');
@@ -52,7 +52,7 @@ intro.append(overline,title,copy);
 const actions = document.createElement('div'); actions.className = 'relationship-actions';
 const talk = document.createElement('a'); talk.href = contactUrl; talk.textContent = current === 'portal' ? 'Explore an idea with Andrew ↗' : 'Discuss a creative project ↗'; talk.className = 'relationship-primary';
 const linkedIn = document.createElement('a'); linkedIn.href = 'https://www.linkedin.com/in/lam-teck-sing-andrew-79886719'; linkedIn.textContent = 'Connect on LinkedIn';
-actions.append(talk,linkedIn,link('jarvis','Explore ORQEVIA · 奥启维亚 ↗','creator_bridge')); bridge.append(intro,actions);
+actions.append(talk,linkedIn,link('orqevia','Explore ORQEVIA · 奥启维亚 ↗','creator_bridge')); bridge.append(intro,actions);
 (document.querySelector('main') || document.querySelector('footer'))?.after(bridge);
 // The public Portal keeps its creator invitation in the full footer bridge.
 const creator = document.createElement('aside');creator.className='creator-invitation';creator.setAttribute('aria-label','Meet the creator');
