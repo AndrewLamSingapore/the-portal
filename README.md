@@ -291,3 +291,9 @@ Pending: independent scientific evaluation, verified multi-user collaboration, c
 ## Status and evidence
 
 > Current ORQEVIA source: [ORQEVIA-CURRENT-STATE.md](https://github.com/AndrewLamSingapore/orqevia/blob/main/ORQEVIA-CURRENT-STATE.md), reached through the portfolio pointer [STATUS.md](https://github.com/AndrewLamSingapore/orqevia/blob/main/STATUS.md). Each product owns its source, configuration, contracts and domain records. The [operational manifest](https://github.com/AndrewLamSingapore/orqevia/blob/main/governance/operational-manifest.json) is a dated historical reference. Source, CI, deployment and runtime acceptance are separate evidence.
+
+## Cinematic experience standard
+
+[Shared Authority cinematic design standard](https://github.com/AndrewLamSingapore/authority-engine/blob/main/docs/CINEMATIC-STANDARD.md) · [Cinematic showcase source](https://github.com/AndrewLamSingapore/authority-engine/blob/main/src/pages/CinematicShowcase.jsx).
+
+The existing image-led cinematic is a reference implementation: [original archive artwork](portal-cinematic.webp), [cinematic controller](cinematic.js), and [responsive styling](cinematic.css). The August 31, 2026 [artwork release](https://github.com/AndrewLamSingapore/the-portal/pull/34) introduced the master image; original generation model and prompt are not verified. Keep the opening opt-in, with skip/replay and reduced-motion support. Future imagery must remain distinct from verified historical artifacts and source evidence.
