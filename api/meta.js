@@ -5,7 +5,6 @@ import path from 'node:path';
 import { db, findArtifacts, getArtifact, getExperimentResult, hasDatabase, listExperimentResults, saveExperimentResult } from '../lib/db.js';
 import { acceptExperimentResult } from '../lib/experiment-result-service.js';
 import { attachExperimentResults } from '../lib/experiment-result.js';
-import { validateExperimentCandidate, validatePrimeRelayResponse } from '../lib/experiment-candidate.js';
 import { buildKnowledgeGraph } from '../lib/knowledge.js';
 import { expandGraphNeighborhood, hybridSearch } from '../src/lib/semantic-world-model.js';
 import { searchAdmission } from '../lib/search-controls.js';
@@ -22,8 +21,8 @@ import { createRoom, listRooms, getRoom, postMessage, hideMessage, getRoomMessag
 import { facilitateRoomWithModel } from '../lib/room-facilitator.js';
 import { semanticScores } from '../lib/semantic-embeddings.js';
 import { handleEvidenceLab } from '../lib/evidence-lab-endpoint.js';
-import { authenticate as primeAuthenticate, publishReport as primePublishReport, readReports as primeReadReports, resolvePrimeIdentity as primeResolveIdentity, sendJson as primeSendJson } from '../lib/prime-auth.js';
-import { REPORT_ID_PATTERN, REPORT_LIMITS, validateReport } from '../lib/prime-reports.js';
+import { authenticate as primeAuthenticate, readReports as primeReadReports, resolvePrimeIdentity as primeResolveIdentity, sendJson as primeSendJson } from '../lib/prime-auth.js';
+import { REPORT_ID_PATTERN } from '../lib/prime-reports.js';
 import { PRODUCT_VERSION } from '../lib/product-version.js';
 const SCHEMA_VERSION = 6;
 const EXPERIENCE = 'Continuous Futures Model';
@@ -219,54 +218,13 @@ function cronAuthorized(req) {
   return bearerMatches(req, process.env.CRON_SECRET || '');
 }
 
+/** The September PRIME host is retired. No inbound experiment relay may run. */
 async function handlePrimeExperiment(req, res) {
-  if (!allow(req, res, 'POST')) return;
-  const ownerToken = process.env.PORTAL_PRIME_TOKEN || '';
-  if (!ownerToken) return res.status(503).json({ error: 'Portal PRIME relay authentication is not configured' });
-  if (!bearerMatches(req, ownerToken)) return res.status(401).json({ error: 'Invalid relay token' });
-
-  const baseUrl = String(process.env.PRIME_BASE_URL || '').trim().replace(/\/$/, '');
-  const primeToken = process.env.PRIME_INTEGRATION_TOKEN || '';
-  if (!isHttps(baseUrl) || !primeToken) {
-    return res.status(503).json({ error: 'PRIME relay destination is not configured' });
-  }
-
-  let candidate;
-  try {
-    candidate = validateExperimentCandidate(req.body?.candidate);
-  } catch (error) {
-    return res.status(422).json({ error: String(error?.message || error).slice(0, 300) });
-  }
-
-  try {
-    const upstream = await fetch(`${baseUrl}/api/integrations/portal/experiments`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${primeToken}`
-      },
-      body: JSON.stringify({ candidate }),
-      signal: AbortSignal.timeout(8000)
-    });
-    if (!upstream.ok) {
-      return res.status(502).json({
-        error: 'PRIME rejected the candidate relay',
-        upstream_status: upstream.status
-      });
-    }
-    const response = validatePrimeRelayResponse(await upstream.json(), candidate);
-    return res.status(200).json({
-      accepted: true,
-      candidate_id: candidate.candidate_id,
-      experiment_spec: response.experiment_spec,
-      idempotent: response.idempotent === true
-    });
-  } catch (error) {
-    return res.status(502).json({
-      error: 'PRIME relay failed',
-      detail: String(error?.message || error).slice(0, 200)
-    });
-  }
+  return primeSendJson(res, 410, {
+    error: 'legacy_prime_relay_retired',
+    current_system: 'ORQEVIA',
+    replacement: '/orqevia'
+  });
 }
 
 async function handleExperimentResult(req, res) {
@@ -307,6 +265,7 @@ async function handlePrime(req, res) {
   if (reports.error) return primeSendJson(res, reports.status, { error: reports.error });
   return primeSendJson(res, 200, {
     identity: { person_key: mapped.identity.person_key, display_name: mapped.identity.display_name, role: mapped.identity.role },
+    archive: { predecessor: 'PRIME', status: 'retired', read_only: true, current_system: 'ORQEVIA' },
     reports: reports.rows
   });
 }
@@ -328,60 +287,16 @@ async function handlePrimeReport(req, res) {
   const reports = await primeReadReports(auth.token, { id });
   if (reports.error) return primeSendJson(res, reports.status, { error: reports.error });
   if (!reports.rows.length) return primeSendJson(res, 404, { error: 'report_not_found' });
-  return primeSendJson(res, 200, { identity: { role: mapped.identity.role }, report: reports.rows[0] });
+  return primeSendJson(res, 200, { archive: { predecessor: 'PRIME', status: 'retired', read_only: true }, identity: { role: mapped.identity.role }, report: reports.rows[0] });
 }
 
-/** Accepts a Vercel-parsed JSON body, or a raw JSON string, but never a non-object. */
-function reportBody(body) {
-  if (body && typeof body === 'object' && !Array.isArray(body)) return body;
-  if (typeof body === 'string' && body.trim()) {
-    try {
-      const parsed = JSON.parse(body);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-/**
- * The producer side of the private domain: a machine publisher pushes a report
- * outward over HTTPS. The credential is required before the method or the body is
- * judged, so a wrong verb can never be told apart from a wrong credential, and
- * only the credential's digest is ever forwarded.
- */
+/** The historical publisher lane is permanently closed; archival reads remain protected. */
 async function handlePrimePublish(req, res) {
-  const raw = String(req.headers?.authorization || req.headers?.Authorization || '');
-  if (!raw.toLowerCase().startsWith('bearer ')) {
-    return primeSendJson(res, 401, { error: 'publisher_credential_required' });
-  }
-  const publisherToken = raw.slice(7).trim();
-  if (!publisherToken) return primeSendJson(res, 401, { error: 'publisher_credential_required' });
-
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return primeSendJson(res, 405, { error: 'method_not_allowed' });
-  }
-
-  const declaredLength = Number(req.headers?.['content-length'] || 0);
-  if (Number.isFinite(declaredLength) && declaredLength > REPORT_LIMITS.bodyBytes) {
-    return primeSendJson(res, 413, { error: 'report_too_large' });
-  }
-
-  const report = reportBody(req.body);
-  if (!report) return primeSendJson(res, 400, { error: 'invalid_report', detail: 'body_must_be_a_json_object' });
-
-  const payload = validateReport(report);
-  if (!payload.ok) return primeSendJson(res, 400, { error: 'invalid_report', detail: payload.error });
-
-  const outcome = await primePublishReport(publisherToken, report);
-  if (outcome.error) {
-    const body = { error: outcome.error };
-    if (outcome.detail) body.detail = outcome.detail;
-    return primeSendJson(res, outcome.status, body);
-  }
-  return primeSendJson(res, outcome.published.inserted ? 201 : 200, { published: outcome.published });
+  return primeSendJson(res, 410, {
+    error: 'legacy_prime_publisher_retired',
+    current_system: 'ORQEVIA',
+    historical_archive: 'read_only'
+  });
 }
 
 /**
