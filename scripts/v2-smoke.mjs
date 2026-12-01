@@ -9,8 +9,15 @@ async function get(path) {
 const home = await get('/');
 assert.equal(home.response.status, 200);
 const html = await home.text();
-for (const token of ['A MUSEUM OF IMAGINED FUTURES', 'CREATE AN ENCOUNTER', 'MAXIMIZE SERENDIPITY', 'EVIDENCE LABEL']) {
-  assert.ok(html.includes(token));
+// Match the current public experience and its evidence boundary, not retired
+// hero copy. Report a missing label explicitly when a future redesign lands.
+for (const token of [
+  'THE PORTAL — Open Collective Evolutionary Intelligence',
+  'Choose your way in',
+  'A museum of imagined futures',
+  'EVIDENCE LABEL',
+]) {
+  assert.ok(html.includes(token), `Missing production homepage marker: ${token}`);
 }
 const archiveResponse = await get('/api/archive?limit=60');
 assert.equal(archiveResponse.response.status, 200);
