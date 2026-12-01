@@ -21,10 +21,9 @@
     "synthetic:result": "node scripts/authenticated-result-loop.mjs",
     "prime:recovery": "node scripts/prime-recovery-submit.mjs",
     "prime:authorization": "node scripts/prime-authorization-contract.mjs",
-    "prime:publish": "node --test tests/retired-prime-routes.test.js",
-    "prime:report": "node scripts/publish-prime-report.mjs",
     "test:admission:postgres": "node scripts/generation-admission-postgres.mjs",
-    "test:budget:postgres": "node scripts/living-budget-postgres.mjs"
+    "test:budget:postgres": "node scripts/living-budget-postgres.mjs",
+    "archive:retirement": "node --test tests/retired-prime-routes.test.js"
   },
   "devDependencies": {
     "playwright": "1.64.1"
