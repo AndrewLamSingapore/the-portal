@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,generateKeyPairSync,sign,verify} from 'node:crypto';
 import {createHypothesisReviewService} from '../lib/hypothesis-review-service.js';
 export async function verifyAuthorizedReview({sql,lit,json,input}){
  await sql(readFileSync(new URL('./fixtures/hypothesis-review-authorization.sql',import.meta.url),'utf8'));
@@ -11,13 +11,39 @@ export async function verifyAuthorizedReview({sql,lit,json,input}){
  const invoke=async(name,args)=>{const value=await sql('select portal_review_candidate.'+name+'('+args.join(',')+');');return value?JSON.parse(value):null;};
  const load=a=>invoke('load_authorized',[uuid(a.actorId),lit(a.reviewId),uuid(a.requestId)]);
  const commit=a=>invoke('commit_authorized',[uuid(a.actorId),lit(a.reviewId),uuid(a.requestId),a.expectedRevision,lit(a.sourceRevision),json(a.input),json(a.result)]);
- const service=(append=commit)=>createHypothesisReviewService({authenticate:async token=>token==='fixture-a'?{id:actor}:token==='fixture-b'?{id:other}:null,loadAuthorizedReview:load,appendAuthorizedReview:append});
+ // Ephemeral, asymmetric local issuer. Not a production JWT verifier.
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const wrongKey=generateKeyPairSync('ed25519').privateKey;
+ const now=Math.floor(Date.now()/1000),issuer='urn:portal:disposable-review',audience='portal-review-fixture';
+ const mint=(sub,patch={},key=privateKey,header={alg:'EdDSA',typ:'JWT'})=>{
+  const encode=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+  const message=encode(header)+'.'+encode({sub,iss:issuer,aud:audience,iat:now,nbf:now-1,exp:now+600,...patch});
+  return message+'.'+sign(null,Buffer.from(message),key).toString('base64url');
+ };
+ const authenticate=async token=>{
+  try{
+   if(typeof token!=='string'||token.length>8192)return null;
+   const parts=token.split('.');
+   if(parts.length!==3||parts.some(p=>!/^[A-Za-z0-9_-]+$/.test(p)||Buffer.from(p,'base64url').toString('base64url')!==p))return null;
+   const header=JSON.parse(Buffer.from(parts[0],'base64url'));
+   if(header.alg!=='EdDSA'||header.typ!=='JWT'||Object.keys(header).length!==2)return null;
+   if(!verify(null,Buffer.from(parts.slice(0,2).join('.')),publicKey,Buffer.from(parts[2],'base64url')))return null;
+   const claims=JSON.parse(Buffer.from(parts[1],'base64url')),clock=Math.floor(Date.now()/1000);
+   if(claims.iss!==issuer||claims.aud!==audience||![claims.iat,claims.nbf,claims.exp].every(Number.isSafeInteger)||claims.iat>clock||claims.nbf>clock||claims.exp<=clock||claims.exp<=claims.iat||![actor,other].includes(claims.sub))return null;
+   return {id:claims.sub};
+  }catch{return null;}
+ };
+ const tokenA=mint(actor),tokenB=mint(other);
+ const service=(append=commit)=>createHypothesisReviewService({authenticate,loadAuthorizedReview:load,appendAuthorizedReview:append});
  const body={reviewId:'review-a',requestId:randomUUID(),expectedRevision:0};
- const request=(svc,b=body,token='fixture-a')=>svc({authorization:'Bearer '+token,body:b});
- assert.equal((await request(service(),body,'bad')).status,401);
+ const request=(svc,b=body,token=tokenA)=>svc({authorization:'Bearer '+token,body:b});
+ for(const bad of ['bad',mint(actor,{exp:now-1}),mint(actor,{nbf:now+60}),mint(actor,{iss:'foreign'}),mint(actor,{aud:'foreign'}),mint(actor,{},wrongKey),mint(actor,{},privateKey,{alg:'none',typ:'JWT'}),mint(randomUUID())]){
+  assert.equal((await request(service(),body,bad)).status,401);
+ }
+ assert.equal(await sql('select count(*) from portal_review_candidate.authorized_receipts;'),'0');
  const first=await request(service());assert.equal(first.status,200);
  assert.deepEqual(await request(service()),first);
- assert.equal((await request(service(),body,'fixture-b')).status,409);
+ assert.equal((await request(service(),body,tokenB)).status,409);
  const newer={...source,reviewAt:new Date(Date.parse(source.reviewAt)+3600000).toISOString()};
  await sql("update portal_review_candidate.review_sources set source_revision='source-2',input="+json(newer)+" where review_id='review-a';");
  const next={...body,requestId:randomUUID(),expectedRevision:1};
