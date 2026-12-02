@@ -8,7 +8,7 @@ export async function verifyAuthorizedReview({sql,lit,json,input}){
  const source={...input(4),hypothesis:{...input(4).hypothesis,id:'HYP-AUTH-FIXTURE'}};
  await sql("insert into portal_review_candidate.review_sources values ('review-a','source-1',"+json(source)+"); insert into portal_review_candidate.reviewers values ('review-a',"+lit(actor)+",true),('review-a',"+lit(other)+",true);");
  const uuid=v=>lit(v)+'::uuid';
- const invoke=async(name,args)=>JSON.parse(await sql('select portal_review_candidate.'+name+'('+args.join(',')+');'));
+ const invoke=async(name,args)=>{const value=await sql('select portal_review_candidate.'+name+'('+args.join(',')+');');return value?JSON.parse(value):null;};
  const load=a=>invoke('load_authorized',[uuid(a.actorId),lit(a.reviewId),uuid(a.requestId)]);
  const commit=a=>invoke('commit_authorized',[uuid(a.actorId),lit(a.reviewId),uuid(a.requestId),a.expectedRevision,lit(a.sourceRevision),json(a.input),json(a.result)]);
  const service=(append=commit)=>createHypothesisReviewService({authenticate:async token=>token==='fixture-a'?{id:actor}:token==='fixture-b'?{id:other}:null,loadAuthorizedReview:load,appendAuthorizedReview:append});
