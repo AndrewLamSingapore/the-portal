@@ -27,3 +27,6 @@ is not independent scientific validation.
 
 These proxies are intentionally narrow. Human expert review is required before any
 claim of validated scientific value.
+
+## Abstention and semantic coverage (benchmark 1.1.0)
+False positives count negative queries where retrieval did not abstain; false negatives count positive queries where it abstained. A non-abstaining positive query with no relevant returned record is a separate wrong-retrieval count. Report the positive and negative denominators and null rates if absent. A semantic-scored query requires finite scores for every candidate node; incomplete coverage uses lexical/provenance fallback and mixed runs are explicitly labelled. This changes metric interpretation, not the live retrieval threshold. Historical 1.0.0 false-positive counts must not be compared directly with 1.1.0. No independent validation claimed.

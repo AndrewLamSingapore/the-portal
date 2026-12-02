@@ -2,6 +2,11 @@
 
 # Changelog
 
+## Unreleased — Benchmark integrity
+
+- Correct negative-query false-positive and positive-query false-negative accounting; report wrong positive retrievals separately and disclose partial semantic-score coverage.
+- Benchmark revision 1.1.0; previous counts are not directly comparable. No model calls or independent validation claimed.
+
 ## 7.9.0 — Correct abstention accounting
 
 - Fixes a benchmark metric bug: an empty result set is now recorded as a correct
