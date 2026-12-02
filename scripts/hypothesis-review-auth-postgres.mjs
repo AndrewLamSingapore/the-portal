@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID,generateKeyPairSync,sign,verify} from 'node:crypto';
 import {createHypothesisReviewService} from '../lib/hypothesis-review-service.js';
+import {compareHypotheses} from '../lib/competing-hypotheses.js';
 export async function verifyAuthorizedReview({sql,lit,json,input}){
  await sql(readFileSync(new URL('./fixtures/hypothesis-review-authorization.sql',import.meta.url),'utf8'));
  const actor='10000000-0000-0000-0000-000000000001',other='10000000-0000-0000-0000-000000000002';
- const source={...input(4),hypothesis:{...input(4).hypothesis,id:'HYP-AUTH-FIXTURE'}};
+ const locked=input(4),hypothesis={...locked.hypothesis,id:'HYP-AUTH-FIXTURE'};
+ const observation={id:'obs-a',testId:'signal',outcome:'rise',rawReference:'raw-fixture-a',summary:'Fictional observed rise',reviewerReference:'fictional reviewer',independentReviewAsserted:true,basis:'OBSERVATION',availableAt:new Date(Date.parse(hypothesis.lockedAt)+3600000).toISOString(),reviewedAt:new Date(Date.parse(hypothesis.lockedAt)+7200000).toISOString()};
+ const {testId,outcome,...metadata}=observation;
+ const source={...locked,hypothesis,evidence:[{...metadata,hypothesisId:hypothesis.id,generation:hypothesis.generation,polarity:'SUPPORTS'}]};
+ const plan={mode:source.mode,protocolReference:source.protocolReference,lockedAt:hypothesis.lockedAt,reviewAt:source.reviewAt,candidates:[{hypothesis,predictions:[{testId,expectedOutcome:'rise'}]},{hypothesis:{...hypothesis,id:'HYP-ALTERNATIVE'},predictions:[{testId,expectedOutcome:'fall'}]}],observations:[observation]};
  await sql("insert into portal_review_candidate.review_sources values ('review-a','source-1',"+json(source)+"); insert into portal_review_candidate.reviewers values ('review-a',"+lit(actor)+",true),('review-a',"+lit(other)+",true);");
  const uuid=v=>lit(v)+'::uuid';
  const invoke=async(name,args)=>{const value=await sql('select portal_review_candidate.'+name+'('+args.join(',')+');');return value?JSON.parse(value):null;};
@@ -42,6 +47,14 @@ export async function verifyAuthorizedReview({sql,lit,json,input}){
  }
  assert.equal(await sql('select count(*) from portal_review_candidate.authorized_receipts;'),'0');
  const first=await request(service());assert.equal(first.status,200);
+ const comparison=compareHypotheses(plan);
+ assert.equal(comparison.status,'completed_matched_comparison');
+ assert.deepEqual(comparison.reports[0].review,first.body.review);
+ assert.deepEqual(comparison.reports.map(r=>[r.matches,r.mismatches]),[[1,0],[0,1]]);
+ const stored=JSON.parse(await sql('select receipt from portal_review_candidate.authorized_receipts;'));
+ assert.deepEqual(stored,first.body);
+ assert.deepEqual(stored.review,comparison.reports[0].review);
+ console.log('PASS signed identity, persisted evidence review and matched comparison agree on fictional input');
  assert.deepEqual(await request(service()),first);
  assert.equal((await request(service(),body,tokenB)).status,409);
  const newer={...source,reviewAt:new Date(Date.parse(source.reviewAt)+3600000).toISOString()};
