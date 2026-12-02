@@ -297,3 +297,13 @@ Pending: independent scientific evaluation, verified multi-user collaboration, c
 [Shared Authority cinematic design standard](https://github.com/AndrewLamSingapore/authority-engine/blob/main/docs/CINEMATIC-STANDARD.md) · [Cinematic showcase source](https://github.com/AndrewLamSingapore/authority-engine/blob/main/src/pages/CinematicShowcase.jsx).
 
 The existing image-led cinematic is a reference implementation: [original archive artwork](portal-cinematic.webp), [cinematic controller](cinematic.js), and [responsive styling](cinematic.css). The August 31, 2026 [artwork release](https://github.com/AndrewLamSingapore/the-portal/pull/34) introduced the master image; original generation model and prompt are not verified. Keep the opening opt-in, with skip/replay and reduced-motion support. Future imagery must remain distinct from verified historical artifacts and source evidence.
+
+<!-- portfolio-cinematic-alignment-20261202 -->
+## The wider journey — from experience to possibility
+
+Discovery, competing hypotheses and cumulative research. This is one chapter in Andrew Lam's wider work connecting operations experience, applied AI, scientific curiosity and ongoing cloud engineering learning.
+
+[Follow the cinematic journey](https://authority-engine-app.vercel.app/cinematic) · [Inspect operating evidence](https://authority-engine-app.vercel.app/evidence) · [Explore the complete GitHub portfolio](https://github.com/AndrewLamSingapore) · [Connect on LinkedIn](https://www.linkedin.com/in/lam-teck-sing-andrew-79886719/)
+
+Sky Tablet's Project Genesis and Authority Engine's updated cinematic journey have been merged in source; deployment and independent acceptance remain separate. Each product retains ownership of its source, data, runtime and release gates. No new private integration, commercial availability or verified outcome is implied by this narrative alignment.
+<!-- /portfolio-cinematic-alignment-20261202 -->
