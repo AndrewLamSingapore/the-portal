@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {createHypothesisReviewService} from '../lib/hypothesis-review-service.js';
+export async function verifyAuthorizedReview({sql,lit,json,input}){
+ await sql(readFileSync(new URL('./fixtures/hypothesis-review-authorization.sql',import.meta.url),'utf8'));
+ const actor='10000000-0000-0000-0000-000000000001',other='10000000-0000-0000-0000-000000000002';
+ const source={...input(4),hypothesis:{...input(4).hypothesis,id:'HYP-AUTH-FIXTURE'}};
+ await sql("insert into portal_review_candidate.review_sources values ('review-a','source-1',"+json(source)+"); insert into portal_review_candidate.reviewers values ('review-a',"+lit(actor)+",true),('review-a',"+lit(other)+",true);");
+ const uuid=v=>lit(v)+'::uuid';
+ const invoke=async(name,args)=>JSON.parse(await sql('select portal_review_candidate.'+name+'('+args.join(',')+');'));
+ const load=a=>invoke('load_authorized',[uuid(a.actorId),lit(a.reviewId),uuid(a.requestId)]);
+ const commit=a=>invoke('commit_authorized',[uuid(a.actorId),lit(a.reviewId),uuid(a.requestId),a.expectedRevision,lit(a.sourceRevision),json(a.input),json(a.result)]);
+ const service=(append=commit)=>createHypothesisReviewService({authenticate:async token=>token==='fixture-a'?{id:actor}:token==='fixture-b'?{id:other}:null,loadAuthorizedReview:load,appendAuthorizedReview:append});
+ const body={reviewId:'review-a',requestId:randomUUID(),expectedRevision:0};
+ const request=(svc,b=body,token='fixture-a')=>svc({authorization:'Bearer '+token,body:b});
+ assert.equal((await request(service(),body,'bad')).status,401);
+ const first=await request(service());assert.equal(first.status,200);
+ assert.deepEqual(await request(service()),first);
+ assert.equal((await request(service(),body,'fixture-b')).status,409);
+ const newer={...source,reviewAt:new Date(Date.parse(source.reviewAt)+3600000).toISOString()};
+ await sql("update portal_review_candidate.review_sources set source_revision='source-2',input="+json(newer)+" where review_id='review-a';");
+ const next={...body,requestId:randomUUID(),expectedRevision:1};
+ const revoked=await request(service(async args=>{await sql("update portal_review_candidate.reviewers set active=false where actor_id="+uuid(actor)+";");return commit(args);}),next);
+ assert.equal(revoked.status,403);
+ assert.equal((await request(service())).status,403);
+ await sql("update portal_review_candidate.reviewers set active=true where actor_id="+uuid(actor)+";");
+ const changed=await request(service(async args=>{await sql("update portal_review_candidate.review_sources set source_revision='source-3' where review_id='review-a';");return commit(args);}),next);
+ assert.equal(changed.status,409);
+ const race=await Promise.all([request(service(),next),request(service(),{...next,requestId:randomUUID()})]);
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+ assert.equal(await sql('select count(*) from portal_review_candidate.authorized_receipts;'),'2');
+ await assert.rejects(sql('set role portal_review_untrusted; select * from portal_review_candidate.review_sources;'),/permission denied/);
+ console.log('PASS: service to PostgreSQL, server-owned source, actor-bound replay, revocation and concurrent conflict');
+}

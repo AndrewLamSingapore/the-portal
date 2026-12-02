@@ -40,3 +40,5 @@ await command(['exec',container,'createdb','-U','postgres',restored]);await sql(
 assert.deepEqual(await call(input(1),a,0,reviewHypothesis(input(1)),restored),first);
 assert.equal(await sql('select count(*) from portal_review_candidate.receipts;',restored),'2');
 console.log('PASS: disposable hypothesis review receipts, exact replay, concurrent CAS, denial and restore');
+const {verifyAuthorizedReview}=await import('./hypothesis-review-auth-postgres.mjs');
+await verifyAuthorizedReview({sql,lit,json,input});
