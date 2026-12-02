@@ -10,6 +10,18 @@
 
 The operating loop is **Encounter → Connect → Experiment → Evolve**. Room persistence and software operation do not establish independent multi-user effectiveness or scientific discovery. Optional model modes and engine availability depend on their configured budgets; inspect the current run and budget records in the Observatory.
 
+## How it works — public engine and evidence
+
+**Evidence-aware discovery prototype — guided exploration, consent-based discussion, retrieval, competing hypotheses and public Observatory.**
+
+**Decision/data flow:** Encounter → structured artifact → retrieval and connections → competing hypothesis → proposed experiment → evidence lineage and review.
+
+**Inspect the implementation:** [Architecture](ARCHITECTURE.md), [configuration](CONFIGURATION.md), [release checks](RELEASE.md).
+
+**Reproduce and understand the limits:** Model calls are optional and budget bounded. Generated hypotheses are not discoveries; shared persistence requires configuration. Independent retrieval and multi-user evaluation remain necessary.
+
+[Public CI history](https://github.com/AndrewLamSingapore/the-portal/actions) · [Reviewed source revision](https://github.com/AndrewLamSingapore/the-portal/tree/536ee92e9026f35518e3cf9a6f9d17d41dfae6c7). Source, CI, deployment and independent outcomes are distinct. Public algorithms and tests are inspectable; private records, secrets and protected runtime contents remain protected. AI-assisted development is not a claim of unaided authorship.
+
 ## Start here
 
 | You want to… | Go to |
