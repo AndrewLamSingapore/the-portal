@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/observatory.css">
   <script src="/i18n.js" defer></script>
   <script src="/observatory.js" defer></script>
+  <script type="module" src="/observatory-comparison.js"></script>
 </head>
 <body class="observatory-page">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -24,6 +25,13 @@
   </header>
   <p class="obs-status" id="obsStatus" role="status" aria-live="polite">Loading the observatory…</p>
   <div class="obs-grid" id="obsGrid" hidden></div>
+  <section class="obs-panel obs-comparison" id="comparisonDemo" aria-labelledby="comparisonTitle">
+    <header class="obs-panel-head"><p class="obs-index">SYNTHETIC DEMONSTRATION · LOCAL ONLY</p><h2 id="comparisonTitle">Competing explanations</h2></header>
+    <p class="obs-note">Two fictional hypotheses predict opposite signal directions and the same steady control. Change the fictional observation to see how the matched review responds. This is not a recorded experiment or validated discovery; nothing is submitted or retained.</p>
+    <div class="obs-form"><label for="comparisonObservation">Fictional signal observation</label><select id="comparisonObservation"><option value="rise">Rise</option><option value="fall">Fall</option><option value="missing">Missing observation</option></select><button type="button">Compare predictions</button></div>
+    <p class="obs-note" role="status" aria-live="polite">Loading local demonstration…</p><ul class="obs-list"></ul>
+    <p class="obs-note">Prediction matches are not probabilities or proof. No hypothesis is automatically promoted, retired or reborn.</p>
+  </section>
   <section class="obs-panel obs-contribute" aria-labelledby="contributeTitle">
     <header class="obs-panel-head"><p class="obs-index">PARTICIPATE</p><h2 id="contributeTitle" data-i18n="contribute.title">Contribute to collective discovery</h2></header>
     <p class="obs-note">Share a hypothesis, challenge an idea, or propose an experiment. Nothing is retained or published without your explicit consent, and every contribution is moderated and anonymous.</p>

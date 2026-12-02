@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, release/intelligence-integrated-20261202]
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:

@@ -199,6 +199,21 @@ try {
       await context.close();
     }
   }
+  for (const width of [390,1440]) {
+    const {context,page}=await freshPage({width,height:850});
+    try {
+      await page.goto(base+'/observatory.html');
+      const demo=page.locator('#comparisonDemo');
+      await demo.getByRole('status').filter({hasText:'2/2 qualified tests'}).waitFor();
+      assert.match(await demo.locator('li').first().textContent(),/HYP-A: 2 matches, 0 mismatches/);
+      await demo.locator('select').selectOption('fall');
+      assert.match(await demo.locator('li').last().textContent(),/HYP-B: 2 matches, 0 mismatches/);
+      await demo.locator('select').selectOption('missing');
+      await demo.getByRole('status').filter({hasText:'Incomplete matched plan'}).waitFor();
+      assert.match(await demo.getByRole('status').textContent(),/1\/2 qualified tests/);
+      assert.ok(await demo.evaluate(n=>n.scrollWidth<=n.clientWidth+2));
+    } finally {await context.close();}
+  }
   await check('navigation makes only local GET requests', () => {
     assert.deepEqual(blockedRequests, []);
     assert.ok(requests.some(request => request.pathname === '/api/archive'));

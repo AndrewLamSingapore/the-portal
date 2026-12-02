@@ -280,3 +280,5 @@
     scroll-behavior: auto;
   }
 }
+
+.obs-comparison{margin-top:1.2rem;min-width:0}.obs-comparison select{max-width:100%}
