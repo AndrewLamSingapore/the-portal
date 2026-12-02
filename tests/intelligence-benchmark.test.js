@@ -98,3 +98,27 @@ test('the benchmark report marks independent validation as pending', () => {
   assert.equal(report.validation_status, 'PENDING_INDEPENDENT_VALIDATION');
   assert.ok(report.limitations.length > 0);
 });
+
+
+test('abstention errors count negative false positives and positive false negatives separately', () => {
+  const result = runRetrievalBenchmark({nodes, queries:[
+    {id:'negative-match',query:'machine ethics',relevant:[]},
+    {id:'positive-miss',query:'unrelated baking bread',relevant:['A']},
+    {id:'wrong-positive',query:'machine ethics',relevant:['C']}
+  ]});
+  assert.equal(result.abstention.false_positives,1);
+  assert.equal(result.abstention.false_negatives,1);
+  assert.equal(result.abstention.positive_wrong_retrievals,1);
+  assert.equal(result.abstention.negative_false_positive_rate,1);
+  assert.equal(result.abstention.positive_false_negative_rate,.5);
+});
+test('partial embedding coverage is disclosed and not represented as full semantic retrieval',()=>{
+  const queries=[{id:'Q1',query:'machine ethics',relevant:['A']},{id:'Q2',query:'energy commons',relevant:['B']}];
+  const r=runRetrievalBenchmark({nodes,queries,semanticScoresByQuery:new Map([
+    ['Q1',new Map([['A',.9],['B',.2],['C',.1]])],['Q2',new Map([['B',.9]])]
+  ])});
+  assert.equal(r.mode,'hybrid_mixed_coverage');
+  assert.deepEqual(r.semantic_coverage,{complete_queries:1,total_queries:2});
+  assert.equal(r.per_query[1].semantic_scores_complete,false);
+  assert.equal(r.abstention.negative_false_positive_rate,null);
+});
