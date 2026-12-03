@@ -70,3 +70,18 @@ html{overflow-x:clip;scroll-padding-top:100px}html body.public-refresh{overflow-
   outline: 2px solid #e0a64f;
   outline-offset: 2px;
 }
+
+/* V4: the imagined archive becomes the first-screen environment, not a thumbnail. */
+.portal-home .hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:clamp(470px,72svh,760px);padding:clamp(30px,6vw,72px);overflow:hidden;border:1px solid #edc78438;border-radius:20px;background:#090908}
+.portal-home .hero-art{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;z-index:-2}
+.portal-home .hero-art img{object-position:60% center}
+.portal-home .hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090908fa 0%,#090908de 37%,#09090830 100%),linear-gradient(0deg,#090908 0%,transparent 65%);pointer-events:none}
+.portal-home .hero-copy{width:min(100%,760px)}
+.portal-home .hero h1{font-size:clamp(3.7rem,8.1vw,7.4rem);line-height:.93;letter-spacing:-.06em;color:#f4f0e7;max-width:12ch;text-shadow:0 2px 18px #090908}
+.portal-home .hero .thesis{color:#f4f0e7;max-width:42ch}
+.portal-home .hero-boundary{color:#e3dfd5}
+.portal-home .hero-cta{gap:12px 20px}
+.portal-home .hero .public-primary{min-height:56px;border-radius:999px}
+.portal-home .hero .public-secondary{color:#f4f0e7;text-decoration:underline;min-height:48px}
+.portal-home .discovery-studio{margin-top:32px}
+@media(max-width:680px){.portal-home .hero{min-height:510px;padding:25px 20px}.portal-home .hero-art{max-height:none}.portal-home .hero-art img{object-position:62% center}.portal-home .hero::after{background:linear-gradient(0deg,#090908 0%,#090908f0 32%,#090908ad 68%,#0909084a 100%)}.portal-home .hero h1{font-size:clamp(2.75rem,11vw,4.5rem);max-width:none}.portal-home .hero .thesis{font-size:17px}.portal-home .hero .public-primary{min-height:50px}.portal-home .hero-cta{gap:8px 14px}}
