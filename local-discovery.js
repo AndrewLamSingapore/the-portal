@@ -1,4 +1,5 @@
 import { normalizeSeed, buildBriefing } from './lib/discovery-studio.js';
+import { buildLocalArtifact } from './lib/local-artifact.js';
 
 export function localDiscovery(entry) {
   return buildBriefing({
@@ -17,9 +18,19 @@ if (typeof document !== 'undefined') {
     parent.append(el);
     return el;
   };
+  const exportButton = document.querySelector('#local-export');
+  let draft = null;
+  exportButton.addEventListener('click', () => {
+    if (!draft) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'portal-local-concept.json';
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     results.replaceChildren();
+    draft = null; exportButton.disabled = true;
     try {
       const b = localDiscovery(form.elements.seed.value);
       status.textContent = 'Local calculation completed. Model calls: ' + b.safety.model_calls + '. Archive matches: ' + b.grounding.matched_nodes + '.';
@@ -42,6 +53,8 @@ if (typeof document !== 'undefined') {
       append(results, 'h2', '7 · Evolve');
       b.stages.evolve.next_steps.forEach(step => append(results, 'p', step));
       append(results, 'p', b.disclaimer);
+      draft = buildLocalArtifact(form.elements.seed.value);
+      exportButton.disabled = false;
     } catch (error) { status.textContent = error.message; }
   });
 }
