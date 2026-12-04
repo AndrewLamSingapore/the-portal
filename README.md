@@ -10,6 +10,10 @@
 
 The operating loop is **Encounter → Connect → Experiment → Evolve**. Room persistence and software operation do not establish independent multi-user effectiveness or scientific discovery. Optional model modes and engine availability depend on their configured budgets; inspect the current run and budget records in the Observatory.
 
+## Local Discovery Studio (no model or archive)
+
+[Open Local Discovery](https://the-portal-ten.vercel.app/local-discovery). A browser-only entry point reuses the owning deterministic discovery scaffolds. No account, credentials, backend retrieval or model calls are needed; entry-derived terms are not archive matches, and all hypotheses and experiments remain untested proposals. For local use, serve the repository root with `python -m http.server 8000` and open `http://localhost:8000/local-discovery.html`. Run `node --test tests/local-discovery.test.js` to check deterministic behavior with fetch forbidden. Full hosted discovery and optional model modes remain separate.
+
 ## Public verification pathway
 
 [Portfolio public Trust Centre](https://authority-engine-app.vercel.app/about#trust) · [Dated public browser audit history](https://github.com/AndrewLamSingapore/authority-engine/actions/workflows/live-public-browser-evidence.yml) · [Ecosystem evidence profile](https://github.com/AndrewLamSingapore).
