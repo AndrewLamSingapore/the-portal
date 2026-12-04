@@ -25,3 +25,30 @@ test('agreement is not a discriminating result',()=>{
  const r=compareHypotheses({...plan,candidates:[candidate('HYP-A','rise'),candidate('HYP-B','rise')],observations:[obs('a','test-1','rise'),obs('b','test-2','steady')]});
  assert.equal(r.status,'no_discriminating_observation');
 });
+
+test('pair diagnostic prioritizes missing tests by unresolved categorical distinctions',()=>{
+ const c=candidate('HYP-C','steady');c.predictions[1].expectedOutcome='changing';
+ const r=compareHypotheses({...plan,candidates:[...plan.candidates,c],observations:[]});
+ assert.equal(r.planDiagnostics.totalPairs,3);
+ assert.equal(r.planDiagnostics.distinguishablePairs,3);
+ assert.deepEqual(r.planDiagnostics.nextTest,{testId:'test-1',unresolvedPairsSplit:3});
+ assert.deepEqual(r.planDiagnostics.pendingTests,[{testId:'test-1',unresolvedPairsSplit:3},{testId:'test-2',unresolvedPairsSplit:2}]);
+});
+test('a match to neither prediction is not a pair contrast; missing test ranking is deterministic',()=>{
+ const c=candidate('HYP-C','rise');c.predictions[1].expectedOutcome='changing';
+ const r=compareHypotheses({...plan,candidates:[...plan.candidates,c],observations:[obs('a','test-1','unknown')]});
+ assert.equal(r.planDiagnostics.observedContrastPairs,0);
+ assert.deepEqual(r.planDiagnostics.nextTest,{testId:'test-2',unresolvedPairsSplit:2});
+ const equal=compareHypotheses({...plan,candidates:[candidate('HYP-A','rise'),candidate('HYP-B','rise')],observations:[]});
+ assert.deepEqual(equal.planDiagnostics.indistinguishablePairs,[['HYP-A','HYP-B']]);
+ assert.equal(equal.planDiagnostics.nextTest,null);
+});
+test('qualified contrasts remove already distinguished pairs from next-test ranking',()=>{
+ const c=candidate('HYP-C','rise');c.predictions[1].expectedOutcome='changing';
+ const r=compareHypotheses({...plan,candidates:[...plan.candidates,c],observations:[obs('a','test-1','rise')]});
+ assert.equal(r.planDiagnostics.observedContrastPairs,2);
+ assert.deepEqual(r.planDiagnostics.nextTest,{testId:'test-2',unresolvedPairsSplit:1});
+ const full=compareHypotheses({...plan,observations:[obs('a','test-1','rise'),obs('b','test-2','steady')]});
+ assert.equal(full.planDiagnostics.observedContrastPairs,1);
+ assert.equal(full.planDiagnostics.nextTest,null);
+});
