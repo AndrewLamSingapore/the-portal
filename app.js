@@ -746,61 +746,9 @@ async function loadPortal() {
 
 async function generateEncounter(event) {
   event.preventDefault();
-  if (state.busy) return;
-  state.busy = true;
-  const button = el('generate');
-  const message = el('curatorState');
-  button.disabled = true;
-  button.textContent = 'CURATING…';
-  el('curatorForm').setAttribute('aria-busy', 'true');
-  emitPortalMotion('encounter-start');
-  message.textContent = 'Searching for a distant, structured encounter. This can take up to 45 seconds…';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 50000);
-  try {
-    const response = await fetch('/api/artifact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: el('mode').value }),
-      signal: controller.signal
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || 'The curator could not complete this encounter.');
-    const cabinetSaved = writeCabinet(payload);
-    state.archive.artifacts = [payload, ...(state.archive.artifacts || []).filter(artifact => artifact.id !== payload.id)];
-    state.archive.count = Math.max(state.archive.count || 0, state.archive.artifacts.length);
-    state.network = deriveNetwork(state.archive.artifacts);
-    state.archive.evolution = state.archive.evolution || { events: [], open_experiments: [] };
-    state.archive.evolution.open_experiments = [{ id: payload.id, title: payload.title, experiment: payload.experiment }, ...(state.archive.evolution.open_experiments || []).filter(item => item.id !== payload.id)].filter(item => item.experiment?.hypothesis).slice(0, 8);
-    state.archive.evolution.events = [{ id: payload.id, title: payload.title, new_concepts: payload.concepts || [], strengthened_concepts: [], connections_created: (payload.connections || []).length, experiment: payload.experiment }, ...(state.archive.evolution.events || []).filter(item => item.id !== payload.id)].slice(0, 20);
-    state.archive.continuous_model = state.archive.continuous_model || { phases: {}, transitions: [], realization_watchlist: [] };
-    state.archive.continuous_model.transitions = [...(payload.lifecycle || []).map((event, index, lifecycle) => ({ artifact_id: payload.id, title: payload.title, from: index ? lifecycle[index - 1].phase : null, to: event.phase, year: event.year, evidence_basis: event.evidence_basis })), ...(state.archive.continuous_model.transitions || []).filter(item => item.artifact_id !== payload.id)].sort((a, b) => b.year - a.year).slice(0, 60);
-    if (payload.realization_signal && payload.current_phase !== 'REALIZED') state.archive.continuous_model.realization_watchlist = [{ id: payload.id, title: payload.title, current_phase: payload.current_phase, signal: payload.realization_signal }, ...(state.archive.continuous_model.realization_watchlist || []).filter(item => item.id !== payload.id)].slice(0, 12);
-    state.activeLens = null;
-    renderLenses();
-    renderExperiments();
-    renderEvolution();
-    renderContinuousModel();
-    renderArtifacts();
-    renderCabinet();
-    message.textContent = payload.persistence === 'shared'
-      ? 'Encounter created and connected to the shared graph.'
-      : cabinetSaved
-        ? 'Encounter created and preserved in your private cabinet.'
-        : 'Encounter created for this session; private browser storage is unavailable.';
-    emitPortalMotion('encounter-created', { id: payload.id, title: payload.title });
-    showArtifact(payload.id, button);
-  } catch (error) {
-    message.textContent = error.name === 'AbortError' ? 'The curator timed out safely. No incomplete artifact was saved.' : error.message;
-    emitPortalMotion('encounter-failed');
-  } finally {
-    clearTimeout(timer);
-    state.busy = false;
-    button.disabled = false;
-    button.textContent = 'GENERATE ONE ENCOUNTER';
-    el('curatorForm').removeAttribute('aria-busy');
-    emitPortalMotion('encounter-end');
-  }
+  // Local Discovery is the owning workflow for visitor-created concepts.
+  // Never issue paid generation requests or merge drafts into the historical graph.
+  location.assign('/local-discovery.html');
 }
 
 async function maximizeSerendipity(event) {
