@@ -6,7 +6,7 @@ export const ENTITY_TYPES = new Set(['person','project','objective','decision','
 export const EDGE_TYPES = new Set(['supports','contradicts','depends_on','derived_from','tested_by','owned_by','supersedes','failed_because','related_to','generated','validated_by']);
 
 const tokens = (value='') => new Set(String(value).toLowerCase().match(TOKEN_RE) || []);
-const jaccard = (a,b) => { const u=new Set([...a,...b]); if(!u.size) return 0; let i=0; for(const x of a) if(b.has(x)) i++; return i/u.size; };
+const jaccard = (a,b) => { let i=0; for(const x of a) if(b.has(x)) i++; const unionSize=a.size+b.size-i; return unionSize ? i/unionSize : 0; };
 
 export function normalizeNode(node) {
   if (!node?.id) throw new Error('semantic node requires id');
