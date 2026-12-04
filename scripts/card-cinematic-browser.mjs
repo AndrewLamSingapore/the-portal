@@ -205,12 +205,14 @@ try {
       await page.goto(base+'/observatory.html');
       const demo=page.locator('#comparisonDemo');
       await demo.getByRole('status').filter({hasText:'2/2 qualified tests'}).waitFor();
-      assert.match(await demo.locator('li').first().textContent(),/HYP-A: 2 matches, 0 mismatches/);
+      assert.match(await demo.locator('.comparison-hypothesis').first().textContent(),/HYP-A: 2 matches, 0 mismatches/);
       await demo.locator('select').selectOption('fall');
-      assert.match(await demo.locator('li').last().textContent(),/HYP-B: 2 matches, 0 mismatches/);
+      assert.match(await demo.locator('.comparison-hypothesis').last().textContent(),/HYP-B: 2 matches, 0 mismatches/);
       await demo.locator('select').selectOption('missing');
       await demo.getByRole('status').filter({hasText:'Incomplete matched plan'}).waitFor();
       assert.match(await demo.getByRole('status').textContent(),/1\/2 qualified tests/);
+      assert.match(await demo.locator('.comparison-planning').textContent(),/Next missing test: signal \(could distinguish 1 unresolved pair/);
+      assert.match(await demo.getByRole('status').textContent(),/0\/1 hypothesis pairs contrasted/);
       assert.ok(await demo.evaluate(n=>n.scrollWidth<=n.clientWidth+2));
     } finally {await context.close();}
   }
