@@ -12,8 +12,7 @@ import { buildBriefing, normalizeSeed, validateFollowup, DiscoveryInputError } f
 import { listPublicRuns, latestCompletedRun, listCompletedRuns, runOneCycle, setEngineKilled } from '../lib/living-engine.js';
 import { buildObservatory } from '../lib/observatory.js';
 import { runRetrievalBenchmark, scoreDiscoveryQuality, buildBenchmarkReport, buildLongitudinal } from '../lib/intelligence-benchmark.js';
-import { isModelBudgetEnabled, modelBudgetStatus, admitModelRequest, settleModelReservation } from '../lib/living-budget.js';
-import { runModelCycleOnce } from '../lib/living-model-run.js';
+import { modelBudgetStatus } from '../lib/living-budget.js';
 import { ingestEvidence } from '../lib/living-evidence.js';
 import { submitContribution, listPublishedContributions, moderateContribution } from '../lib/public-contribution.js';
 import { createRoom, listRooms, getRoom, postMessage, hideMessage, getRoomMessage } from '../lib/discovery-rooms.js';
@@ -147,7 +146,7 @@ async function handleReadiness(req, res) {
     const artifacts = database ? await findArtifacts({ limit: 60 }) : [];
     const checks = {
       database,
-      generation: false,
+      generation: false, local_conceptual_generation: true,
       archive: artifacts.length > 0,
       evidence_schema: database ? await evidenceSchemaReady() : false,
       public_participation: database ? await publicParticipationReady() : false,
@@ -171,7 +170,7 @@ async function handleStatus(req, res) {
     return res.status(operational ? 200 : 503).json({
       status: operational ? 'OPERATIONAL' : 'DEGRADED',
       archive: database && artifacts.length > 0,
-      generation: false,
+      generation: false, local_conceptual_generation: true,
       product_version: PRODUCT_VERSION,
       schema_version: operational ? SCHEMA_VERSION : null,
       revision: process.env.VERCEL_GIT_COMMIT_SHA || null,
@@ -651,13 +650,7 @@ async function handleEngineModelRun(req, res) {
   }
   if (!process.env.PORTAL_ENGINE_TOKEN) return res.status(503).json({ error: 'Engine admin token is not configured' });
   if (!engineAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
-  const outcome = await runModelCycleOnce({ sql: db(), owner: 'admin', idempotencyKey: `model-manual:${crypto.randomUUID()}` });
-  const status = outcome.status === 'COMPLETED' ? 200
-    : outcome.status === 'REJECTED' ? (outcome.reason === 'budget_suspended' ? 409 : 402)
-    : outcome.status === 'DISABLED' ? 503
-    : outcome.status === 'FAILED' ? 502
-    : 200;
-  return res.status(status).json({ mode: 'LIVING_MODEL_RUN', ...outcome });
+  return res.status(410).json({ mode: 'LIVING_MODEL_RUN', status: 'RETIRED', replacement: '/api/engine/run' });
 }
 
 export default async function handler(req, res) {
