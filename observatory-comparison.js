@@ -18,8 +18,8 @@ if(host){
   const next=diagnostic.nextTest;
   const planning=document.createElement('li');planning.className='obs-run';
   planning.textContent=next?'Next missing test: '+next.testId+' (could distinguish '+next.unresolvedPairsSplit+' unresolved pair(s) by declared predictions).':'No missing test can distinguish additional unresolved pairs in this plan.';
-  results.append(planning);
   for(const report of comparison.reports){const item=document.createElement('li');item.className='obs-run';item.textContent=report.hypothesisId+': '+report.matches+' matches, '+report.mismatches+' mismatches';results.append(item);}
+  results.append(planning);
  }
  run.addEventListener('click',render);select.addEventListener('change',render);render();
 }
