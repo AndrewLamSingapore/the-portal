@@ -333,3 +333,7 @@ Discovery, competing hypotheses and cumulative research. This is one chapter in 
 
 Sky Tablet's Project Genesis and Authority Engine's updated cinematic journey have been merged in source; deployment and independent acceptance remain separate. Each product retains ownership of its source, data, runtime and release gates. No new private integration, commercial availability or verified outcome is implied by this narrative alignment.
 <!-- /portfolio-cinematic-alignment-20261202 -->
+
+## 中文本地探究实验室 · Chinese local discovery
+
+Candidate route `local-discovery-zh.html`: explicit Chinese intent heuristics, input fragments (not semantic terms), three editable research templates, no model/retrieval calls, and JSON export matching displayed hypotheses. English workflows and existing evidence boundaries are unchanged. Full semantic Chinese retrieval, native-device acceptance, accessibility and production publication remain separate.

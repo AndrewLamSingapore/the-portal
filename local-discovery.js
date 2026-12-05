@@ -1,7 +1,9 @@
 import { normalizeSeed, buildBriefing } from './lib/discovery-studio.js';
 import { buildLocalArtifact } from './lib/local-artifact.js';
+import { chineseLocalBriefing } from './lib/local-discovery-zh.js';
 
-export function localDiscovery(entry) {
+export function localDiscovery(entry, lang = 'en') {
+  if (lang === 'zh-CN') return chineseLocalBriefing(entry);
   return buildBriefing({
     query: normalizeSeed(entry),
     semanticStatus: { mode: 'local_no_retrieval', degraded: true, reason: 'No network or archive retrieval in this mode.' }
@@ -9,6 +11,8 @@ export function localDiscovery(entry) {
 }
 
 if (typeof document !== 'undefined') {
+  const lang = document.documentElement.lang === 'zh-CN' ? 'zh-CN' : 'en';
+  const t = (en, zh) => lang === 'zh-CN' ? zh : en;
   const form = document.querySelector('#local-form');
   const status = document.querySelector('#local-status');
   const results = document.querySelector('#local-results');
@@ -32,29 +36,29 @@ if (typeof document !== 'undefined') {
     results.replaceChildren();
     draft = null; exportButton.disabled = true;
     try {
-      const b = localDiscovery(form.elements.seed.value);
-      status.textContent = 'Local calculation completed. Model calls: ' + b.safety.model_calls + '. Archive matches: ' + b.grounding.matched_nodes + '.';
-      append(results, 'h2', '1 · Encounter');
-      append(results, 'p', b.stages.encounter.intent + ' — ' + b.stages.encounter.guidance);
-      append(results, 'h2', '2 · Connect / 3 · Explore');
+      const b = localDiscovery(form.elements.seed.value, lang);
+      status.textContent = t('Local calculation completed. Model calls: ', '本地计算完成。模型调用次数：') + b.safety.model_calls + t('. Archive matches: ', '。档案匹配数：') + b.grounding.matched_nodes + '。';
+      append(results, 'h2', t("1 · Encounter", "1 · 明确问题"));
+      append(results, 'p', (lang === 'zh-CN' ? ({QUESTION:'问题',OBSERVATION:'观察',CHALLENGE:'质疑',IMAGINATION:'设想',IDEA:'想法'}[b.stages.encounter.intent]) : b.stages.encounter.intent) + ' — ' + b.stages.encounter.guidance);
+      append(results, 'h2', t("2 · Connect / 3 · Explore", "2 · 建立联系 / 3 · 探索"));
       append(results, 'p', b.stages.connect.disclosure);
-      append(results, 'p', 'Entry-derived terms: ' + (b.stages.explore.shared_concepts.join(', ') || 'None identified'));
-      append(results, 'h2', '4 · Hypothesize / 5 · Challenge / 6 · Experiment');
+      append(results, 'p', t("Entry-derived terms: ", "输入片段：") + (b.stages.explore.shared_concepts.join(', ') || t("None identified", "无")));
+      append(results, 'h2', t("4 · Hypothesize / 5 · Challenge / 6 · Experiment", "4 · 假设 / 5 · 质疑 / 6 · 实验"));
       b.stages.hypothesize.candidates.forEach((candidate, i) => {
         const section = document.createElement('article');
         results.append(section);
-        append(section, 'h3', candidate.id + ' · ' + candidate.epistemic_class);
+        append(section, 'h3', candidate.id + ' · ' + (lang === 'zh-CN' ? (candidate.epistemic_class === 'SPECULATIVE' ? '推测性模板' : '构建性模板') : candidate.epistemic_class));
         append(section, 'p', candidate.statement);
-        append(section, 'p', 'Prediction: ' + candidate.predictions[0]);
-        append(section, 'p', 'Falsifier: ' + candidate.falsifiers[0]);
-        append(section, 'p', 'Challenge: ' + b.stages.challenge.notes[i].challenge);
-        append(section, 'p', 'Proposed experiment: ' + b.stages.experiment.proposals[i].method);
+        append(section, 'p', t("Prediction: ", "预测：") + candidate.predictions[0]);
+        append(section, 'p', t("Falsifier: ", "证伪条件：") + candidate.falsifiers[0]);
+        append(section, 'p', t("Challenge: ", "质疑：") + b.stages.challenge.notes[i].challenge);
+        append(section, 'p', t("Proposed experiment: ", "拟议实验：") + b.stages.experiment.proposals[i].method);
       });
-      append(results, 'h2', '7 · Evolve');
+      append(results, 'h2', t("7 · Evolve", "7 · 修订"));
       b.stages.evolve.next_steps.forEach(step => append(results, 'p', step));
       append(results, 'p', b.disclaimer);
-      draft = buildLocalArtifact(form.elements.seed.value);
+      draft = buildLocalArtifact(form.elements.seed.value, lang);
       exportButton.disabled = false;
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) { status.textContent = lang === 'zh-CN' ? '无法生成草稿。请输入 2 至 400 个字符的有效问题。' : error.message; }
   });
 }
