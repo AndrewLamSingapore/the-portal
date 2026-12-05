@@ -1,7 +1,6 @@
 import { normalizeObservation, awakeningDecision } from '../lib/awakening.js';
 import { hasDatabase, loadLatestLivingRun, saveLivingRun, appendLivingEvent } from '../lib/db.js';
 import { runDecisiveExperiment } from '../lib/decisive-experiment.js';
-import { generateHypothesisPopulation } from '../lib/hypothesis-generation.js';
 import { LayeredMemory, runExecutiveCycle, TOOL_REGISTRY } from '../lib/living-intelligence.js';
 import { runLivingSandbox, SANDBOX_SEED } from '../lib/living-sandbox.js';
 import { runGenerations } from '../lib/multigeneration.js';
@@ -37,113 +36,8 @@ function memorySeed(result, prior) {
 }
 
 async function runCleanroom(req, res) {
-  if (process.env.VERCEL_ENV !== 'preview') {
-    return res.status(404).json({ error: 'Clean-room trial is preview-only' });
-  }
-  if (!process.env.OPENAI_API_KEY) {
-    return res.status(503).json({ error: 'Generative cortex unavailable' });
-  }
-
-  const seed = runLivingSandbox(SANDBOX_SEED);
-  const memory = new LayeredMemory(seed.observations.map(item => ({
-    id: item.id,
-    layer: 'EPISODIC',
-    kind: 'CLEANROOM_INPUT_OBSERVATION',
-    content: item,
-    strength: .5
-  })));
-
-  let generated;
-  try {
-    generated = await generateHypothesisPopulation({
-      observations: seed.observations,
-      memory: [],
-      generation: 1
-    });
-  } catch (error) {
-    return res.status(502).json({
-      error: 'Model origination failed',
-      detail: String(error?.message || error).slice(0, 300)
-    });
-  }
-  if (!generated?.candidates?.length) {
-    return res.status(502).json({ error: 'Model returned no candidates' });
-  }
-
-  const cognition = runExecutiveCycle({
-    goal: 'Challenge independently originated possibilities and choose a discriminating observation.',
-    population: generated.candidates,
-    memory
-  });
-  const originAudit = {
-    observation_only: true,
-    seed_statement_leakage: false,
-    prompt_seed_statements: 0,
-    inherited_population: false,
-    inherited_fossils: false,
-    inherited_hypotheses: false,
-    inherited_memory: false,
-    trigger: 'UNATTENDED_OBSERVATION_PROTOCOL',
-    model: generated.model
-  };
-  const trial = runDecisiveExperiment({
-    initial: generated.candidates,
-    cognition,
-    observations: seed.observations,
-    generationMode: 'MODEL_ORIGINATED',
-    originAudit
-  });
-  const runId = `${CLEANROOM}-${Date.now()}`;
-  let portfolioFabric={queued:[],delivery:{processed:0,delivered:0,dead:0}};
-
-  if (hasDatabase()) {
-    await saveLivingRun({
-      id: runId,
-      sandbox_key: CLEANROOM,
-      status: trial.verdict.passed ? 'PASSED' : 'COMPLETED',
-      generation: trial.generations.length,
-      state: {
-        clean_room: true,
-        contamination_source: null,
-        generation_mode: 'MODEL_ORIGINATED',
-        origin_audit: originAudit,
-        initial_population: generated.candidates,
-        final_population: trial.generations.at(-1)?.population || [],
-        verdict: trial.verdict
-      },
-      unfinished_questions: [generated.next_question, cognition.metacognition.question].filter(Boolean)
-    });
-    await appendLivingEvent(runId, trial.generations.length, 'CLEANROOM_DECISIVE_EXPERIMENT', {
-      verdict: trial.verdict,
-      synthesis: generated.synthesis
-    });
-    const events=generated.candidates.map(candidate=>portalEvent('portal.hypothesis.created',{statement:candidate.statement,niche:candidate.niche,epistemic_class:candidate.epistemic_class,confidence:candidate.confidence},{eventId:`portal-${runId}-${candidate.id}`,correlationId:runId,subjectId:candidate.id,evidenceLevel:'E1',provenance:candidate.ancestry?.parent_ids||[]}));
-    events.push(portalEvent('portal.experiment.completed',{verdict:trial.verdict,generations:trial.generations.length,model:generated.model},{eventId:`portal-${runId}-experiment`,correlationId:runId,subjectId:runId,evidenceLevel:'E2',provenance:generated.candidates.map(candidate=>candidate.id)}));
-    try{portfolioFabric=await publishPortalEvents(events);}catch(error){portfolioFabric={queued:[],delivery:{processed:0,delivered:0,dead:0},error:String(error?.message||error).slice(0,300)};}
-  }
-
-  return res.status(200).json({
-    product: 'The Portal',
-    version: PRODUCT_VERSION,
-    trial: CLEANROOM,
-    clean_room: true,
-    inherited_population: false,
-    inherited_fossils: false,
-    inherited_hypotheses: false,
-    generation_mode: 'MODEL_ORIGINATED',
-    safety: {
-      actuation_allowed: false,
-      production_source_mutation_allowed: false,
-      deployment_mutation_allowed: false
-    },
-    synthesis: generated.synthesis,
-    next_question: generated.next_question,
-    initial_population: generated.candidates,
-    generations: trial.generations,
-    decisive_experiment: { protocol: trial.protocol, verdict: trial.verdict },
-    run_id: runId,
-    portfolio_fabric: portfolioFabric
-  });
+  if (process.env.VERCEL_ENV !== 'preview') return res.status(404).json({ error: 'Clean-room trial is preview-only' });
+  return res.status(410).json({ error: 'External model clean-room trial retired', replacement: '/local-discovery.html' });
 }
 
 async function observe(req, res) {

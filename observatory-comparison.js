@@ -13,7 +13,13 @@ if(host){
   results.replaceChildren();
   if(comparison.kind!=='comparison'){output.textContent='Comparison unavailable.';return;}
   output.textContent=(comparison.status==='incomplete_matched_plan'?'Incomplete matched plan':comparison.status==='no_discriminating_observation'?'No discriminating observation':'Completed matched comparison')+' · '+comparison.qualifiedTests+'/'+comparison.plannedTests+' qualified tests. '+comparison.contrasts.length+' discriminating observation(s).';
-  for(const report of comparison.reports){const item=document.createElement('li');item.className='obs-run';item.textContent=report.hypothesisId+': '+report.matches+' matches, '+report.mismatches+' mismatches';results.append(item);}
+  const diagnostic=comparison.planDiagnostics;
+  output.textContent+=' '+diagnostic.observedContrastPairs+'/'+diagnostic.totalPairs+' hypothesis pairs contrasted by qualified observations.';
+  const next=diagnostic.nextTest;
+  const planning=document.createElement('li');planning.className='obs-run comparison-planning';
+  planning.textContent=next?'Next missing test: '+next.testId+' (could distinguish '+next.unresolvedPairsSplit+' unresolved pair(s) by declared predictions).':'No missing test can distinguish additional unresolved pairs in this plan.';
+  for(const report of comparison.reports){const item=document.createElement('li');item.className='obs-run comparison-hypothesis';item.textContent=report.hypothesisId+': '+report.matches+' matches, '+report.mismatches+' mismatches';results.append(item);}
+  results.append(planning);
  }
  run.addEventListener('click',render);select.addEventListener('change',render);render();
 }

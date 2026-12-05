@@ -15,18 +15,8 @@ test('shared admission denies exhausted budgets and storage failure',async()=>{
   assert.equal((await searchAdmission({}, {sql:async()=>{throw Error('offline')}})).status,503);
   assert.equal((await searchAdmission({}, {sql:null})).status,503);
 });
-test('embedding transport has an abort deadline and rejects incomplete vectors',async()=>{
-  const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='fixture';
-  try{await assert.rejects(openAiEmbed(['x'],{fetchImpl:async(_url,options)=>{assert.ok(options.signal instanceof AbortSignal);return {ok:true,json:async()=>({data:[]})};}}),/incomplete/);}finally{if(previous===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
-});
-test('warm query and node cache avoid paid embedding calls',async()=>{
-  const {createHash}=await import('node:crypto');
-  const contentHash=createHash('sha256').update('Privacy asset').digest('hex');
-  const sql=async(strings)=>{const q=strings.join('');if(q.includes('select entity_id'))return [{entity_id:'a',content_hash:contentHash,vector_json:[1,0]}];if(q.includes('select vector_json'))return [{vector_json:[1,0]}];return [];};
-  const result=await semanticScores('privacy',[{id:'a',label:'Privacy',type:'asset'}],{sql,embedder:async()=>{throw Error('must not call provider')}});
-  assert.equal(result.status.degraded,false);assert.equal(result.scores.get('a'),1);
-});
-test('provider timeout degrades to lexical response without exposing credentials',async()=>{
-  const result=await semanticScores('privacy',[],{sql:async()=>[],embedder:async()=>{throw new DOMException('deadline','TimeoutError')}});
-  assert.equal(result.status.mode,'lexical_fallback');assert.equal(result.scores.size,0);
+test('retired embeddings cannot use ambient provider keys or transport',async()=>{
+  await assert.rejects(openAiEmbed(['x'],{fetchImpl:async()=>{throw Error('unexpected transport')}}),/retired/i);
+  const result=await semanticScores('privacy',[{id:'a',label:'Privacy'}],{sql:async()=>{throw Error('unexpected database access')},embedder:async()=>{throw Error('unexpected embedding call')}});
+  assert.equal(result.status.mode,'lexical_fallback');assert.equal(result.status.degraded,true);assert.equal(result.scores.size,0);
 });

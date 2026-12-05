@@ -10,7 +10,7 @@ const app = fs.readFileSync('app.js', 'utf8');
 for (const token of ['id="status"', 'id="graph"', 'id="lenses"', 'id="curatorForm"', 'id="futureOnTrial"', 'ENCOUNTER', 'CONNECT', 'EXPERIMENT', 'EVOLVE', 'PUT A FUTURE ON TRIAL', 'FOLLOW THE GRAPH', 'CREATE AN ENCOUNTER', 'ENTER THE LIVING OBSERVATORY']) {
   assert.ok(html.includes(token), `missing living-graph preflight token: ${token}`);
 }
-for (const token of ['/api/archive?limit=60', '/api/graph', '/api/artifact', '/api/serendipity', '/api/trial', 'portal-cabinet-v4']) {
+for (const token of ['/api/archive?limit=60', '/api/graph', '/local-discovery.html', '/api/serendipity', '/api/trial', 'portal-cabinet-v4']) {
   assert.ok(app.includes(token), `missing browser flow: ${token}`);
 }
 

@@ -80,10 +80,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
   const database = hasDatabase();
-  const generation = Boolean(process.env.OPENAI_API_KEY);
+  const generation = false;
   const revision = process.env.VERCEL_GIT_COMMIT_SHA || null;
   const relayConfigured = Boolean(process.env.PORTFOLIO_RELAY_TOKEN);
-  if (!database) return res.status(503).json({ ok: false, database: false, archive: false, generation_configured: generation, portfolio_relay: false, schema_version: null, product_version: PRODUCT_VERSION, revision });
+  if (!database) return res.status(503).json({ ok: false, database: false, archive: false, generation_configured: generation, local_conceptual_generation: true, portfolio_relay: false, schema_version: null, product_version: PRODUCT_VERSION, revision });
   try {
     const sql = db();
     const [artifacts, columns, participation, resultSchema, outboxStatus] = await Promise.all([
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
     const experimentResultSchema = Boolean(resultSchema[0]?.results);
     const authenticatedResultWriting = Boolean(process.env.PORTAL_RESULT_TOKEN);
     const archive = artifacts.length > 0;
-    const ok = archive && generation && evidenceSchema && publicParticipation && experimentResultSchema && authenticatedResultWriting;
+    const ok = archive && evidenceSchema && publicParticipation && experimentResultSchema && authenticatedResultWriting;
     return res.status(ok ? 200 : 503).json({
       ok,
       health_scope: 'public_portal',
@@ -115,7 +115,7 @@ export default async function handler(req, res) {
       },
       database: true,
       archive,
-      generation_configured: generation,
+      generation_configured: generation, local_conceptual_generation: true,
       evidence_schema: evidenceSchema,
       public_participation: publicParticipation,
       experiment_result_schema: experimentResultSchema,
@@ -132,6 +132,6 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error(JSON.stringify({ level: 'error', message: 'health_failed', route: '/api/health', error: String(error?.message || error) }));
-    return res.status(500).json({ ok: false, database: true, archive: false, generation_configured: generation, portfolio_relay: relayConfigured, schema_version: null, product_version: PRODUCT_VERSION, revision });
+    return res.status(500).json({ ok: false, database: true, archive: false, generation_configured: generation, local_conceptual_generation: true, portfolio_relay: relayConfigured, schema_version: null, product_version: PRODUCT_VERSION, revision });
   }
 }

@@ -27,65 +27,13 @@ visible in the public feed.
 hypothesis arena and the fossil record, and it marks the benchmark centre as
 pending independent validation rather than inventing a score.
 
-## Living model budget
+## Retired commercial generation
 
-Paid model-originated runs are disabled by default and fail closed.
-`PORTAL_LIVING_MODEL_ENABLED=1` and an explicit owner spend approval are required
-before they can run. When enabled, `living_model_budget` enforces owner-proposed
-limits of US$1/day and US$30/month through a single atomic admission update:
-concurrent requests and retries can never exceed the cap, failed reservations
-are released, and the budget suspends automatically when exhausted with no
-automatic increase. `POST /api/engine/model-run` reserves before any provider
-call, and `GET /api/engine/budget` reports spend publicly.
-
-As of 26 November 2026 the owner approved and activated these paid runs in
-production with the defaults above. The scheduled `/api/engine/tick` runs a
-model-originated cycle when the budget allows, and suspends itself when the
-limit is reached. Expenditure and hypotheses are published in the run feed and
-the Observatory.
-
-The model-originated cycle is cumulative: it reloads the previous run's
-population and fossils, increments the generation, and preserves extinct
-hypotheses in the fossil record. `PORTAL_BENCHMARK_SEMANTIC=1` enables real
-embedding-based retrieval measurement in the benchmark (small, owner-approved
-embedding cost).
-
-Authorized evidence can be ingested through `POST /api/engine/evidence`
-(`PORTAL_ENGINE_TOKEN`). Evidence is deduplicated by content hash, assessed for
-relevance against the archive, and fed into the next model cycle; contradicting
-evidence contests the target hypothesis and supporting evidence can revive a
-fossil. The Discovery Studio accepts `mode: ai` when
-`PORTAL_DISCOVERY_AI_ENABLED=1`, spending against the living model budget with a
-deterministic fallback.
-
-Hypothesis selection is evidence-grounded: omission from a new generation is not
-falsification. Only explicitly contradicted hypotheses are fossilized with a
-rejection reason; the rest remain dormant. A post-provider failure settles
-conservatively (its reservation is retained), and AI discovery carries a
-per-client usage limit.
-
-Public collective discovery is anonymous and consent-gated: `POST /api/contribute`
-retains nothing without explicit consent, stores no identity or address, and
-queues every submission for moderation before it appears in the Observatory.
-Public discovery rooms (`/discover-together`) add anonymous, consent-gated
-discussion with a deterministic facilitator and authenticated moderation.
-An optional AI facilitator is budget-gated behind `PORTAL_ROOM_AI_ENABLED=1`;
-promoted room messages enter the shared evidence store for future cycles.
-The retrieval benchmark now includes a BM25 baseline, contamination checks and
-uncertainty, and discovery rooms refresh near-real-time. Full interface
-localization remains a documented limitation; facilitators are multilingual.
-Interface chrome (navigation, hero, discovery entry and forms) now ships a
-language selector across the three primary pages; deep content stays English.
-
-Model pricing is optional and configurable for reconciliation:
-`PORTAL_MODEL_INPUT_PRICE_MICRO_USD_PER_1K` and
-`PORTAL_MODEL_OUTPUT_PRICE_MICRO_USD_PER_1K`. When unset, the conservative
-reservation is recorded as actual expenditure. Settlement is idempotent, so a
-duplicate settlement never refunds twice.
+The former paid model cycle, artifact generation, room model facilitator and remote embeddings are retired in this source candidate. The public replacement is Local Discovery, a deterministic conceptual draft with visitor-controlled JSON export. The engine uses its existing deterministic cycle and rooms use their deterministic facilitator. Search retains lexical ranking. The historical paid admission and living model ledger records, migrations and audit history are not deleted, reset or reclassified. Legacy provider credentials and enable flags cannot reactivate retired generation. The model-run and artifact write endpoints return retirement responses; shared evidence ingestion and authorization remain in place. The source candidate does not commission a local generative model or certify equivalent model quality.
 
 ## Search protections
 
-Graph search accepts a single query of at most 256 characters and 1024 bytes, and an optional integer limit from 1 through 24. PostgreSQL atomically enforces 20 searches per client per minute and 100 globally per minute across function instances. Client addresses are hashed, never persisted raw. Admission failure returns 503 without invoking embeddings; exhausted budgets return 429 with Retry-After. Embedding requests abort after eight seconds and degrade to lexical search. Query embeddings are cached for an hour by model and hashed normalized query; node embeddings remain content-addressed. No raw queries are stored in the embedding cache.
+Graph search accepts a single query of at most 256 characters and 1024 bytes, and an optional integer limit from 1 through 24. PostgreSQL atomically enforces 20 searches per client per minute and 100 globally per minute across function instances. Client addresses are hashed, never persisted raw. Admission failure returns 503; exhausted budgets return 429 with Retry-After. Ranking is lexical; remote embeddings are retired.
 
 ## Optional pathways and schedules
 
@@ -112,20 +60,9 @@ tables or indexes. Missing optional outbox or encrypted-relay schema is reported
 without making the public Portal unavailable. An optional probe failure reports
 available=false and schema=null (unknown); schema=false means the probe succeeded
 and the table is absent. These fields do not claim integration delivery is verified.
-Core archive, evidence schema, public participation, generation configuration and
+Core archive, evidence schema, public participation and
 authenticated result-writing gates continue to determine public health.
 
-## Public artifact generation bounds
+## Evidence display and historical spending
 
-The complete serialized OpenAI Responses request is limited to 64 KiB in UTF-8, including instructions, public archive context, schema and settings. Accepted request bodies are unchanged. Oversized or malformed-Unicode context is rejected before any provider call or retry with a safe HTTP 503; the client displays that message. No truncation, model substitution or output-budget change occurs. The existing gpt-5.6-luna model, 6,000 output-token limit, maximum two attempts and shared 52-second deadline remain.
-
-The local fixed-window guard still allows twelve admitted generation requests per client per hour. Address keys are fixed-length SHA-256 values; expired buckets are reclaimed on requests. Each function process holds at most 4,096 active buckets. A new address at capacity gets the existing HTTP 429 response; active client budgets are never evicted to admit new addresses. This guard is per-instance and resets on process restart. It is not a global distributed spend limit, authenticated identity, or guaranteed anonymity of low-entropy address hashes. The local map is an additional brake alongside the mandatory shared PostgreSQL credit/rate/lease guard described in [generation admission](docs/GENERATION_ADMISSION.md).
-
-
-## Generation client identity and evidence display
-
-The generation limiter uses the Vercel-overwritten x-vercel-forwarded-for ingress header on Vercel, and the socket remote address for standalone hosting. Generic x-forwarded-for/x-real-ip headers never select a client budget. Missing trusted identity shares a conservative fallback bucket. A separate reverse proxy must provide an explicitly reviewed trust boundary; spoofable forwarding headers are not an identity mechanism. The per-instance guard remains local, not a distributed spend budget.
-
-Unsourced generated objects display a prominent speculative-reconstruction warning before their description, including older archived objects. The warning covers dates, object details and archival-sounding language without rewriting stored content. A record labelled historically verified with no valid HTTPS source trail displays UNVERIFIED RECORD and an incomplete-verification warning. Source links and labels remain evidence for review, not a guarantee of historical truth.
-
-Public artifact generation uses the owner-approved US$10 total conservative reservation allowance, shared in Portal's own production Neon database. Admission is mandatory before provider transport and never automatically refills; Preview is disabled. See [generation admission](docs/GENERATION_ADMISSION.md) for exact limits, activation proof and recovery/rollback requirements.
+Historical generated objects remain labelled speculative; no source or historic date becomes verified through retirement. The historical spending contract is retained only as auditable history in the database and Git revisions. No new paid generation is admitted by the application routes.

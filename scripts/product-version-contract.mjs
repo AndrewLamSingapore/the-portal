@@ -9,7 +9,6 @@ const consumers = [
   '../api/health.js',
   '../api/living.js',
   '../api/meta.js',
-  '../lib/hypothesis-generation.js',
   './production-smoke.mjs',
   './scientific-acceptance.mjs',
 ];

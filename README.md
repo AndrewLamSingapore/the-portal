@@ -10,6 +10,14 @@
 
 The operating loop is **Encounter → Connect → Experiment → Evolve**. Room persistence and software operation do not establish independent multi-user effectiveness or scientific discovery. Optional model modes and engine availability depend on their configured budgets; inspect the current run and budget records in the Observatory.
 
+## Local Discovery Studio (no model or archive)
+
+[Open Local Discovery](https://the-portal-ten.vercel.app/local-discovery). A browser-only entry point reuses the owning deterministic discovery scaffolds. No account, credentials, backend retrieval or model calls are needed; entry-derived terms are not archive matches, and all hypotheses and experiments remain untested proposals. For local use, serve the repository root with `python -m http.server 8000` and open `http://localhost:8000/local-discovery.html`. Run `node --test tests/local-discovery.test.js` to check deterministic behavior with fetch forbidden. Full hosted discovery and optional model modes remain separate.
+
+## Independent intelligence replacement
+
+The local discovery and conceptual JSON export replace the former paid artifact entry. External hypothesis generation, model-originated cycles, room model facilitation and remote embeddings are retired in this candidate. Existing deterministic engine, lexical ranking and room facilitation remain active. Historical records, credit ledgers, evidence and source history are retained. Local conceptual drafts are not shared historical artifacts. No production change or comparable generative-model quality is claimed.
+
 ## Public verification pathway
 
 [Portfolio public Trust Centre](https://authority-engine-app.vercel.app/about#trust) · [Dated public browser audit history](https://github.com/AndrewLamSingapore/authority-engine/actions/workflows/live-public-browser-evidence.yml) · [Ecosystem evidence profile](https://github.com/AndrewLamSingapore).
@@ -325,3 +333,19 @@ Discovery, competing hypotheses and cumulative research. This is one chapter in 
 
 Sky Tablet's Project Genesis and Authority Engine's updated cinematic journey have been merged in source; deployment and independent acceptance remain separate. Each product retains ownership of its source, data, runtime and release gates. No new private integration, commercial availability or verified outcome is implied by this narrative alignment.
 <!-- /portfolio-cinematic-alignment-20261202 -->
+
+## 中文本地探究实验室 · Chinese local discovery
+
+Candidate route `local-discovery-zh.html`: explicit Chinese intent heuristics, input fragments (not semantic terms), three editable research templates, no model/retrieval calls, and JSON export matching displayed hypotheses. English workflows and existing evidence boundaries are unchanged. Full semantic Chinese retrieval, native-device acceptance, accessibility and production publication remain separate.
+
+## Portable Python conceptual discovery / 独立 Python 探究草稿
+
+```sh
+python -I -S scripts/portable-discovery.py --language en --entry "How could a city reduce water waste?"
+python -I -S scripts/portable-discovery.py --language zh-CN --entry "如何减少城市用水浪费？"
+node --test tests/portable-discovery.test.js
+```
+
+Copy just the Python file to any machine with Python 3.10+. The exported artifact is intended to match the existing browser export, including the three deterministic untested hypotheses, zero archive matches, zero model calls and no sources. No Node, pip, database, hosted runtime, or internet is needed for Python execution; Node is needed for the cross-runtime parity test only. Output is JSON with escaped Chinese characters for terminal compatibility. No full briefing, follow-up history, semantic retrieval, or model inference is implemented by this standalone tool. Nothing is persisted unless the operator explicitly redirects the output. Use non-sensitive entries. Python version is not a replacement for the owning hosted Portal.
+
+中文：纯 Python 生成概念草稿，支持原有中英文导出格式。不联网、不调用模型、不检索档案；所有假设和实验均未验证。

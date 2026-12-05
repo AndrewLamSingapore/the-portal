@@ -29,11 +29,11 @@ test('model runs fail closed when disabled', async () => {
   if (previous === undefined) delete process.env.PORTAL_LIVING_MODEL_ENABLED; else process.env.PORTAL_LIVING_MODEL_ENABLED = previous;
 });
 
-test('model runs require a database even when enabled', async () => {
+test('retired model runs cannot be reactivated by the old flag', async () => {
   const previous = process.env.PORTAL_LIVING_MODEL_ENABLED;
   process.env.PORTAL_LIVING_MODEL_ENABLED = '1';
   const outcome = await runModelCycleOnce({ sql: null });
-  assert.equal(outcome.status, 'BLOCKED');
+  assert.equal(outcome.status, 'DISABLED');
   if (previous === undefined) delete process.env.PORTAL_LIVING_MODEL_ENABLED; else process.env.PORTAL_LIVING_MODEL_ENABLED = previous;
 });
 
