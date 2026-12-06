@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { neonConfig } from '@neondatabase/serverless';
 import handler from '../api/health.js';
+import metaHandler from '../api/meta.js';
 import { portfolioOutboxStatus } from '../src/lib/portfolio-events.js';
 
 const evidenceColumns = ['evidence_level', 'sources', 'relationships', 'experiment', 'connections', 'lifecycle', 'current_phase', 'recurrence_conditions', 'realization_signal'];
@@ -79,9 +80,9 @@ async function fixture(run, options = {}) {
   }
 }
 
-async function request(method = 'GET', query = {}) {
+async function request(method = 'GET', query = {}, endpoint = handler) {
   const res = { statusCode: 200, headers: {}, setHeader(key, value) { this.headers[key] = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-  await handler({ method, headers: {}, query }, res);
+  await endpoint({ method, headers: {}, query }, res);
   return res;
 }
 
@@ -192,4 +193,25 @@ test('invalid methods and an unconfigured database perform no database calls', a
   assert.equal(missing.statusCode, 503);
   assert.equal(missing.body.database, false);
   assert.equal(queries.length, 0);
+}));
+
+
+test('readiness accepts local generation with external generation retired', async () => fixture(async () => {
+  const res = await request('GET', { route: 'readiness' }, metaHandler);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.checks.generation, false);
+  assert.equal(res.body.checks.local_conceptual_generation, true);
+}));
+
+test('readiness still fails closed for missing schema or result credentials', async () => fixture(async ({ state }) => {
+  state.missingColumn = true;
+  const schema = await request('GET', { route: 'readiness' }, metaHandler);
+  assert.equal(schema.statusCode, 503);
+  assert.equal(schema.body.checks.evidence_schema, false);
+  state.missingColumn = false;
+  delete process.env.PORTAL_RESULT_TOKEN;
+  const credential = await request('GET', { route: 'readiness' }, metaHandler);
+  assert.equal(credential.statusCode, 503);
+  assert.equal(credential.body.checks.authenticated_result_writing, false);
 }));
