@@ -153,7 +153,8 @@ async function handleReadiness(req, res) {
       experiment_result_schema: database ? await experimentResultSchemaReady() : false,
       authenticated_result_writing: Boolean(process.env.PORTAL_RESULT_TOKEN)
     };
-    const ok = Object.values(checks).every(Boolean);
+    const { generation, ...requiredChecks } = checks;
+    const ok = generation === false && Object.values(requiredChecks).every(Boolean);
     return res.status(ok ? 200 : 503).json({ ok, product_version: PRODUCT_VERSION, schema_version: SCHEMA_VERSION, checks });
   } catch {
     return res.status(503).json({ ok: false, product_version: PRODUCT_VERSION, schema_version: SCHEMA_VERSION });
