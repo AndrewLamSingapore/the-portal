@@ -85,3 +85,23 @@ html{overflow-x:clip;scroll-padding-top:100px}html body.public-refresh{overflow-
 .portal-home .hero .public-secondary{color:#f4f0e7;text-decoration:underline;min-height:48px}
 .portal-home .discovery-studio{margin-top:32px}
 @media(max-width:680px){.portal-home .hero{min-height:510px;padding:25px 20px}.portal-home .hero-art{max-height:none}.portal-home .hero-art img{object-position:62% center}.portal-home .hero::after{background:linear-gradient(0deg,#090908 0%,#090908f0 32%,#090908ad 68%,#0909084a 100%)}.portal-home .hero h1{font-size:clamp(2.75rem,11vw,4.5rem);max-width:none}.portal-home .hero .thesis{font-size:17px}.portal-home .hero .public-primary{min-height:50px}.portal-home .hero-cta{gap:8px 14px}}
+
+
+/* ORQEVIA public shell: keep narrative art and evidence state colours. */
+:root{--public-bg:#000000;--public-paper:#FFFFFF;--public-muted:#B3B3B3;--public-gold:#FFFFFF;--public-line:#303030}
+html body.public-refresh{background:#000000;color:#FFFFFF;font-size:1.0625rem;line-height:1.65}
+.public-header{background:#000000;font-size:1rem;border-color:#303030}
+.public-more nav{background:#0B0B0B;border-color:#777777;box-shadow:none}
+.public-more nav a:hover{background:#1A1A1A;color:#FFFFFF}
+.public-primary,.public-primary:hover{background:#FFFFFF;color:#000000!important;border:1px solid #FFFFFF;font-size:1rem}
+.public-secondary,.public-links a{font-size:1rem;color:#B3B3B3}
+.public-refresh :focus-visible{outline:3px solid #FFFFFF;outline-offset:3px}
+.portal-home .hero{background:#000000;border-color:#303030}
+.portal-home .hero h1,.portal-home .hero .thesis{color:#FFFFFF}
+.portal-home .hero-boundary,.hero-art figcaption{color:#B3B3B3;font-size:.875rem;line-height:1.5}
+.portal-home .topbar,.portal-home .system-state,.portal-home .eyebrow,.portal-home .index,.portal-home .status,.portal-home .world-number,.portal-home .world-entry,.entry-footer a,.entry-footer .sound-invitation{font-size:.875rem;line-height:1.5;letter-spacing:.04em}
+.portal-home .sound-toggle,.portal-home .cinematic-replay,.lang-switch{min-height:44px;font-size:1rem;line-height:1.4;border-color:#777777}
+.lang-switch{background:#0B0B0B;color:#FFFFFF}
+.lang-switch:focus-visible{outline-color:#FFFFFF}
+.portal-home .world-threshold{background:#0B0B0B;border-color:#303030}
+@media(max-width:680px){.public-links a{font-size:1rem}.portal-home .topbar-end{gap:8px}.portal-home .hero h1{line-height:1.08}}
