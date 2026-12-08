@@ -419,3 +419,7 @@
 
 .discovery-heading .index,.ds-badge,.ds-card-id,.ds-turn{font-size:.875rem;line-height:1.5}
 .ds-cabinet-actions button{font-size:1rem;min-height:44px}
+
+
+.discovery-ai-opt,.prompt-chip{font-size:1rem;line-height:1.5}
+.prompt-chip{min-height:44px;border-color:#777777;white-space:normal}
