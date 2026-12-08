@@ -285,3 +285,7 @@
 
 
 .obs-hero .eyebrow,.obs-index,.obs-badge{font-size:.875rem;line-height:1.5}
+
+
+.obs-form label,.obs-form input,.obs-form textarea,.obs-form select,.obs-consent{font-size:1rem;line-height:1.5}
+.obs-form input:not([type=checkbox]):not([type=radio]),.obs-form select,.obs-form button{min-height:44px}

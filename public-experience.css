@@ -105,3 +105,9 @@ html body.public-refresh{background:#000000;color:#FFFFFF;font-size:1.0625rem;li
 .lang-switch:focus-visible{outline-color:#FFFFFF}
 .portal-home .world-threshold{background:#0B0B0B;border-color:#303030}
 @media(max-width:680px){.public-links a{font-size:1rem}.portal-home .topbar-end{gap:8px}.portal-home .hero h1{line-height:1.08}}
+
+
+/* Computed browser typography remediation: preserve evidence state colours. */
+.portal-home .badge,.portal-home .drawer .badge,.portal-home .card small,.portal-home .research-workspace small,.portal-home .private-result,.portal-home small{font-size:.875rem;line-height:1.5;letter-spacing:.02em}
+.portal-home a small,.portal-home button small,.portal-home summary small{font-size:.875rem;line-height:1.5}
+.portal-home .card{overflow-wrap:anywhere}
