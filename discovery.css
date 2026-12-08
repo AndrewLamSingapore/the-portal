@@ -415,3 +415,7 @@
   .ds-followup input { flex-basis: 100%; }
   .ds-followup button { flex: 1 1 auto; }
 }
+
+
+.discovery-heading .index,.ds-badge,.ds-card-id,.ds-turn{font-size:.875rem;line-height:1.5}
+.ds-cabinet-actions button{font-size:1rem;min-height:44px}
