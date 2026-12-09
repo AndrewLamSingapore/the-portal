@@ -4,6 +4,7 @@ import {
   lexicalOnlyRank,
   bm25Rank,
   precisionAt,
+  returnedPrecisionAt,
   recallAt,
   ndcgAt,
   runRetrievalBenchmark,
@@ -121,4 +122,26 @@ test('partial embedding coverage is disclosed and not represented as full semant
   assert.deepEqual(r.semantic_coverage,{complete_queries:1,total_queries:2});
   assert.equal(r.per_query[1].semantic_scores_complete,false);
   assert.equal(r.abstention.negative_false_positive_rate,null);
+});
+
+test('fixed-denominator precision differs from precision among returned hits',()=>{
+ assert.equal(precisionAt(['A'],['A'],3),1/3);
+ assert.equal(returnedPrecisionAt(['A'],['A'],3),1);
+ assert.equal(precisionAt([],['A'],3),0);
+});
+test('wrong served retrieval is counted even when a relevant raw hit falls below threshold',()=>{
+ const fixtures=[
+  {id:'wrong',type:'asset',title:'alpha beta gamma',provenance:[]},
+  {id:'right',type:'asset',title:'alpha long unrelated extra words phrase detail another record',provenance:[]}
+ ];
+ const r=runRetrievalBenchmark({nodes:fixtures,queries:[{id:'Q',query:'alpha beta gamma',relevant:['right']}]});
+ assert.deepEqual(r.per_query[0].hybrid.ranked,['wrong','right']);
+ assert.deepEqual(r.per_query[0].hybrid_served.ranked,['wrong']);
+ assert.equal(r.abstention.positive_wrong_retrievals,1);
+ assert.equal(r.aggregate.hybrid_served.recall_at_5,0);
+ assert.equal(r.aggregate_positive.hybrid.recall_at_5,1);
+});
+test('positive-only metrics are null for an absent positive denominator',()=>{
+ const r=runRetrievalBenchmark({nodes,queries:[{id:'Q',query:'baking bread',relevant:[]}]});
+ assert.equal(r.aggregate_positive.hybrid.precision_at_3,null);
 });

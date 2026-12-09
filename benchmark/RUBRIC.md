@@ -30,3 +30,6 @@ claim of validated scientific value.
 
 ## Abstention and semantic coverage (benchmark 1.1.0)
 False positives count negative queries where retrieval did not abstain; false negatives count positive queries where it abstained. A non-abstaining positive query with no relevant returned record is a separate wrong-retrieval count. Report the positive and negative denominators and null rates if absent. A semantic-scored query requires finite scores for every candidate node; incomplete coverage uses lexical/provenance fallback and mixed runs are explicitly labelled. This changes metric interpretation, not the live retrieval threshold. Historical 1.0.0 false-positive counts must not be compared directly with 1.1.0. No independent validation claimed.
+
+## Revision 1.2.0 (candidate)
+Precision@3 uses a fixed denominator of three; the prior returned-item metric is separately reported as returned_precision_at_3. Historical precision values must not be compared directly. Raw ranking and threshold-served seed hits are reported separately, before graph expansion. Wrong retrieval uses served hits, not below-threshold candidates. Positive-only aggregates are null when there are no positive queries. The BM25 comparator uses binary term frequency, not conventional frequency-aware BM25. The public owner-annotated dataset is development material, not independently held-out.
