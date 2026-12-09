@@ -111,3 +111,11 @@ html body.public-refresh{background:#000000;color:#FFFFFF;font-size:1.0625rem;li
 .portal-home .badge,.portal-home .drawer .badge,.portal-home .card small,.portal-home .research-workspace small,.portal-home .private-result,.portal-home small{font-size:.875rem;line-height:1.5;letter-spacing:.02em}
 .portal-home a small,.portal-home button small,.portal-home summary small{font-size:.875rem;line-height:1.5}
 .portal-home .card{overflow-wrap:anywhere}
+
+/* Narrow viewports: all primary destinations remain visible and reachable. */
+@media(max-width:680px){
+  .public-header{position:relative;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;max-width:100%;}
+  .public-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;min-width:0;width:100%;padding-block:4px;}
+  .public-links a{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px;font-size:1rem;line-height:1.35;padding-block:4px;}
+  .public-more nav{min-width:min(240px,calc(100vw - 40px));max-width:calc(100vw - 40px);z-index:20;}
+}
