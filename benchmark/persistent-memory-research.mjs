@@ -32,17 +32,19 @@ export function createFixtureMemory({load,compareAndSwap,lookupReceipt,now}){
   }catch{return unavailable("store_unavailable")}
  },
  read(query){
-  try{if(!exact(query,["scope","revision","sourceRevision","cutoff"])||!id(query.scope)||!id(query.sourceRevision)||!time(query.revision)||!time(query.cutoff)||!time(now())||query.cutoff>now())return unavailable("invalid_query");
+  try{const at=now();if(!exact(query,["scope","revision","sourceRevision","cutoff"])||!id(query.scope)||!id(query.sourceRevision)||!time(query.revision)||!time(query.cutoff)||!time(at)||query.cutoff>at)return unavailable("invalid_query");
    const s=snapshot();if(!s)return unavailable("invalid_store");
+   if(at<(s.events.at(-1)?.admittedAt??0))return unavailable("invalid_store_or_clock");
    const records=[],excluded=[];
-   for(const e of s.events){const r=e.record,current=trusted(r.receiptId);let reason=null;
-    if(e.admittedAt>=query.cutoff||r.reviewedAt>=query.cutoff)reason="not_available_at_cutoff";
-    else if(r.scope!==query.scope||r.revision!==query.revision||r.sourceRevision!==query.sourceRevision)reason="scope_or_revision_mismatch";
-    else if(!current||!same(current,r))reason="receipt_revoked_or_changed";
+   for(const e of s.events){const r=e.record;
+    // Do not expose identifiers, counts or lookup side effects for records outside the query boundary.
+    if(r.scope!==query.scope||r.revision!==query.revision||r.sourceRevision!==query.sourceRevision||e.admittedAt>=query.cutoff||r.reviewedAt>=query.cutoff)continue;
+    const current=trusted(r.receiptId);let reason=null;
+    if(!current||!same(current,r))reason="receipt_revoked_or_changed";
     if(reason){excluded.push({receiptId:r.receiptId,reason});continue}
     records.push({id:r.receiptId,scope:r.scope,revision:r.revision,sourceRevision:r.sourceRevision,testId:r.testId,kind:r.kind,availableAt:r.availableAt,rawRef:r.rawRef,fixtureReviewed:true});
    }
-   return {kind:"synthetic_memory",revision:s.revision,records,excluded,productionMutation:false};
+   return {kind:"synthetic_memory",records,excluded,productionMutation:false};
   }catch{return unavailable("store_unavailable")}
  }
  };
