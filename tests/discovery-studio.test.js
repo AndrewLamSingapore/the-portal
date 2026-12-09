@@ -93,3 +93,20 @@ test('follow-up briefing carries lineage and marks the new turn', () => {
   }
   assert.ok(briefing.stages.hypothesize.candidates.every(candidate => candidate.turn === 2));
 });
+
+test('discovery differentiates raw misses, qualified matches and context-only neighbors',()=>{
+ const query='alpha beta gamma';
+ const match={node:{id:'match',title:'Alpha beta gamma',concepts:['qualified concept']},score:.3};
+ const neighbor={node:{id:'neighbor',title:'Other material',concepts:['neighbor concept']},score:0,match:false};
+ const briefing=buildBriefing({query,ranked:[match],expanded:[match,neighbor],rawCount:2});
+ assert.equal(briefing.grounding.raw_matched_nodes,2);assert.equal(briefing.grounding.matched_nodes,1);
+ assert.equal(briefing.grounding.abstained,false);
+ assert.equal(briefing.stages.explore.neighbors[0].graph_neighbor,true);
+ assert.equal(briefing.stages.explore.neighbors[0].grounding_score,0);
+ assert.ok(!briefing.stages.explore.shared_concepts.includes('neighbor concept'));
+ const missed=buildBriefing({query,ranked:[],expanded:[],rawCount:1});
+ assert.equal(missed.grounding.abstained,true);assert.equal(missed.grounding.raw_matched_nodes,1);
+ assert.deepEqual(missed.stages.connect.matches,[]);
+ const local=buildBriefing({query,semanticStatus:{mode:'local_no_retrieval',degraded:true}});
+ assert.equal(local.grounding.abstained,null);assert.equal(local.grounding.raw_matched_nodes,null);
+});

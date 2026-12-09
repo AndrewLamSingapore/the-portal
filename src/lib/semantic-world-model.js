@@ -67,3 +67,12 @@ export function expandGraphNeighborhood(ranked,graph,{limit=24}={}) {
   const rank=new Map(ranked.map((item,index)=>[item.node.id,{...item,index}]));
   return (graph.nodes||[]).filter(node=>related.has(node.id)).sort((left,right)=>(rank.get(left.id)?.index??999)-(rank.get(right.id)?.index??999)).slice(0,Math.max(1,Math.min(Number(limit)||24,60))).map(node=>({node,match:rank.has(node.id),score:rank.get(node.id)?.score??0}));
 }
+
+// Shared relevance boundary for graph and guided discovery. Neighbors are
+// context only and never become qualified search seeds merely by association.
+export function qualifiedGraphSearch(query,nodes,graph,{limit=12,neighborLimit=24,semanticScorer}={}) {
+  const raw=hybridSearch(query,nodes,{limit,semanticScorer});
+  const ranked=aboveRelevanceThreshold(raw);
+  const expanded=expandGraphNeighborhood(ranked,graph,{limit:neighborLimit});
+  return {rawCount:raw.length,ranked,expanded,abstained:ranked.length===0};
+}

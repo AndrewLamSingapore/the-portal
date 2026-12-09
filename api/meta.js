@@ -6,7 +6,7 @@ import { db, findArtifacts, getArtifact, getExperimentResult, hasDatabase, listE
 import { acceptExperimentResult } from '../lib/experiment-result-service.js';
 import { attachExperimentResults } from '../lib/experiment-result.js';
 import { buildKnowledgeGraph } from '../lib/knowledge.js';
-import { expandGraphNeighborhood, hybridSearch } from '../src/lib/semantic-world-model.js';
+import { qualifiedGraphSearch } from '../src/lib/semantic-world-model.js';
 import { searchAdmission } from '../lib/search-controls.js';
 import { buildBriefing, normalizeSeed, validateFollowup, DiscoveryInputError } from '../lib/discovery-studio.js';
 import { listPublicRuns, latestCompletedRun, listCompletedRuns, runOneCycle, setEngineKilled } from '../lib/living-engine.js';
@@ -332,9 +332,8 @@ async function handleDiscover(req, res) {
   const graph = attachExperimentResults(buildKnowledgeGraph(artifacts), results);
   const nodes = graph.nodes.map(node => ({ ...node, type: 'asset', provenance: Array.isArray(node.sources) ? node.sources : [] }));
   const semantic = await semanticScores(query, nodes);
-  const ranked = hybridSearch(query, nodes, { limit: 12, semanticScorer: (_query, node) => semantic.scores.get(node.id) || 0 });
-  const expanded = expandGraphNeighborhood(ranked, graph, { limit: 24 });
-  const briefing = buildBriefing({ query, graph, semanticStatus: semantic.status, ranked, expanded, followup });
+  const { rawCount, ranked, expanded } = qualifiedGraphSearch(query, nodes, graph, { limit: 12, semanticScorer: (_query, node) => semantic.scores.get(node.id) || 0 });
+  const briefing = buildBriefing({ query, graph, semanticStatus: semantic.status, ranked, expanded, rawCount, followup });
 
   if (req.body?.mode === 'ai') {
     if (!aiDiscoveryAllowed(req)) {
