@@ -351,3 +351,8 @@ node --test tests/portable-discovery.test.js
 Copy just the Python file to any machine with Python 3.10+. The exported artifact is intended to match the existing browser export, including the three deterministic untested hypotheses, zero archive matches, zero model calls and no sources. No Node, pip, database, hosted runtime, or internet is needed for Python execution; Node is needed for the cross-runtime parity test only. Output is JSON with escaped Chinese characters for terminal compatibility. No full briefing, follow-up history, semantic retrieval, or model inference is implemented by this standalone tool. Nothing is persisted unless the operator explicitly redirects the output. Use non-sensitive entries. Python version is not a replacement for the owning hosted Portal.
 
 中文：纯 Python 生成概念草稿，支持原有中英文导出格式。不联网、不调用模型、不检索档案；所有假设和实验均未验证。
+
+
+## Technical interview and independent reproduction
+
+[Technical assessment, reproduction exercise and reviewer criteria](TECHNICAL_ASSESSMENT.md). Independent execution and interview results are not yet certified.
