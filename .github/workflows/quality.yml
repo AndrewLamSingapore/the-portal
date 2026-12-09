@@ -29,6 +29,7 @@ jobs:
       - run: npm ci
       - run: node --check inhabitants.js && node --check scripts/inhabitants-smoke.mjs
       - run: npm run verify
+      - run: node --test benchmark/experimental-lexical.test.js
       - name: Verify shared admission on disposable PostgreSQL
         env:
           PORTAL_ADMISSION_TEST_CONTAINER: abex-portal-admission-ci
@@ -43,6 +44,7 @@ jobs:
           npm run test:budget:postgres
           node scripts/hypothesis-review-postgres.mjs
           node scripts/living-engine-postgres.mjs
+          node scripts/living-evidence-postgres.mjs
       - run: npm run synthetic:result
       - name: Verify the PRIME authorization contract
         run: npm run prime:authorization
