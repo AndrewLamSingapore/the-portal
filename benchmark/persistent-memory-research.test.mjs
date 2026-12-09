@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createFixtureMemory,fixtureAdapter} from './persistent-memory-research.mjs';
+import {planMemoryFixture} from './memory-planning-research.mjs';
+const record={receiptId:'R1',scope:'pump-A',revision:1,sourceRevision:'source-v1',testId:'T1',kind:'documented_test_failure',availableAt:1,reviewedAt:2,rawRef:'synthetic:raw-1',reviewerRef:'synthetic:reviewer-1'};
+const req={requestId:'Q1',receiptId:'R1',expectedRevision:0};
+const query={scope:'pump-A',revision:1,sourceRevision:'source-v1',cutoff:5};
+function setup(){const adapter=fixtureAdapter(),registry=new Map([['R1',{active:true,sourceCurrent:true,record:{...record}}]]);let clock=3;const open=(a=adapter)=>createFixtureMemory({...a,lookupReceipt:id=>registry.get(id),now:()=>clock});return {adapter,registry,open,tick:t=>clock=t}}
+const task={...query,budget:2,tests:[{id:'T1',allowed:true,performed:false,cost:1,predictions:['rise','fall']},{id:'T2',allowed:true,performed:false,cost:2,predictions:['rise','fall']}]};
+test('cycle one records a receipt; independent reopened cycle uses persisted memory',()=>{const s=setup();assert.equal(planMemoryFixture(task,[]).next,'T1');assert.equal(s.open().append(req).kind,'committed');const serialized=JSON.stringify(s.adapter.load());s.tick(5);const restarted=s.open(fixtureAdapter(JSON.parse(serialized)));const read=restarted.read(query);assert.equal(read.kind,'synthetic_memory');assert.equal(read.records.length,1);const result=planMemoryFixture(task,read.records);assert.equal(result.next,'T2');assert.equal(result.scientificVerdict,null);assert.equal(result.mutation,false)});
+test('exact replay does not append',()=>{const s=setup();s.open().append(req);assert.equal(s.open().append(req).kind,'replay');assert.equal(s.adapter.load().revision,1)});
+test('changed request or duplicate receipt cannot append',()=>{const s=setup();s.open().append(req);assert.equal(s.open().append({...req,expectedRevision:1}).reason,'request_conflict');assert.equal(s.open().append({...req,requestId:'Q2',expectedRevision:1}).reason,'receipt_already_admitted')});
+test('unknown receipt and caller-supplied payload fail closed',()=>{const s=setup();assert.equal(s.open().append({...req,receiptId:'unknown'}).reason,'receipt_not_qualified');assert.equal(s.open().append({...req,record}).reason,'invalid_request')});
+test('future review cannot be admitted',()=>{const s=setup();s.tick(1);assert.equal(s.open().append(req).reason,'receipt_not_qualified')});
+test('revocation excludes old records and exact replay',()=>{const s=setup();s.open().append(req);s.tick(5);s.registry.get('R1').active=false;assert.equal(s.open().read(query).records.length,0);assert.equal(s.open().append(req).reason,'receipt_not_qualified');assert.equal(s.adapter.load().revision,1)});
+test('changed source status and changed receipt payload exclude old records',()=>{const s=setup();s.open().append(req);s.tick(5);s.registry.get('R1').sourceCurrent=false;assert.equal(s.open().read(query).records.length,0);s.registry.get('R1').sourceCurrent=true;s.registry.get('R1').record.rawRef='synthetic:changed';assert.equal(s.open().read(query).records.length,0)});
+test('scope and revision isolation',()=>{const s=setup();s.open().append(req);s.tick(5);for(const change of [{scope:'pump-B'},{revision:2},{sourceRevision:'source-v2'}])assert.equal(s.open().read({...query,...change}).records.length,0)});
+test('strict chronological cutoff and future query rejection',()=>{const s=setup();s.open().append(req);s.tick(5);assert.equal(s.open().read({...query,cutoff:3}).records.length,0);assert.equal(s.open().read({...query,cutoff:6}).reason,'invalid_query')});
+test('stale CAS and simulated conflict preserve the log',()=>{const s=setup();assert.equal(s.open().append({...req,expectedRevision:1}).reason,'stale_revision');s.adapter.failNext();assert.equal(s.open().append(req).reason,'commit_conflict');assert.equal(s.adapter.load().revision,0)});
+test('damaged snapshot fails closed',()=>{const s=setup();s.open().append(req);s.tick(5);s.adapter.tamper(x=>x.events[0].record.testId='T2');assert.equal(s.open().read(query).reason,'invalid_store')});
+test('clock rollback fails closed',()=>{const s=setup();s.open().append(req);s.tick(2);assert.equal(s.open().append(req).reason,'invalid_store_or_clock')});
+test('returned records cannot mutate storage',()=>{const s=setup();s.open().append(req);s.tick(5);s.open().read(query).records[0].testId='T2';assert.equal(s.open().read(query).records[0].testId,'T1')});
