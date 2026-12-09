@@ -300,5 +300,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "research/persistent-evolutionary-memory-20261209": false
+    }
+  }
 }
