@@ -1,6 +1,8 @@
 > Portfolio status: [STATUS.md](https://github.com/AndrewLamSingapore/orqevia/blob/main/STATUS.md) is the sole portfolio status reference. Each product owns its source, configuration, contracts and domain records. The [operational manifest](https://github.com/AndrewLamSingapore/orqevia/blob/main/governance/operational-manifest.json) provides dated ORQEVIA component and observation references; it does not establish deployment status.
 
-# The Portal — 6.2 Architecture
+# The Portal — Computational Architecture
+
+> The original version 6 design below is historical context, not a current release identifier. See [package.json](package.json) for the software version and the public Observatory for observed run status. The active Living Engine is deterministic; external model execution is retired. Generated hypotheses and synthetic reviews are not independently validated scientific evidence. Shared generation admission and search throttling use PostgreSQL-backed controls when available and fail closed when unavailable.
 
 Version 6 makes imagined-future lifecycles executable. A single generation creates an artifact, a testable experiment, optional typed links, and an evidence-bounded timeline showing how a future emerged, disappeared, returned, failed, partially materialized, or became real.
 
