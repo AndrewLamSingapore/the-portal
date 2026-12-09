@@ -52,3 +52,20 @@ test('qualified contrasts remove already distinguished pairs from next-test rank
  assert.equal(full.planDiagnostics.observedContrastPairs,1);
  assert.equal(full.planDiagnostics.nextTest,null);
 });
+
+test('a complete plan that contradicts every candidate is not a discriminating result',()=>{
+ const r=compareHypotheses({...plan,observations:[obs('a','test-1','unknown'),obs('b','test-2','changing')]});
+ assert.equal(r.status,'no_discriminating_observation');
+ assert.equal(r.qualifiedTests,2);
+ assert.equal(r.planDiagnostics.observedContrastPairs,0);
+ assert.deepEqual(r.contrasts,[]);
+ assert.deepEqual(r.unmatchedPredictionTests.map(x=>x.testId),['test-1','test-2']);
+ assert.deepEqual(r.reports.map(x=>[x.matches,x.mismatches]),[[0,2],[0,2]]);
+});
+test('a genuine contrast and an unmatched outcome are reported separately',()=>{
+ const r=compareHypotheses({...plan,observations:[obs('a','test-1','rise'),obs('b','test-2','changing')]});
+ assert.equal(r.status,'completed_matched_comparison');
+ assert.deepEqual(r.contrasts.map(x=>x.testId),['test-1']);
+ assert.deepEqual(r.unmatchedPredictionTests.map(x=>x.testId),['test-2']);
+ assert.equal(r.planDiagnostics.observedContrastPairs,1);
+});
