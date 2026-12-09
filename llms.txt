@@ -1,0 +1,13 @@
+# THE PORTAL
+
+> Evidence-aware discovery prototype. Generated hypotheses are not established discoveries.
+
+## Public navigation
+- [Discovery](https://the-portal-ten.vercel.app/)
+- [Local discovery](https://the-portal-ten.vercel.app/local-discovery)
+- [中文本地探索](https://the-portal-ten.vercel.app/local-discovery-zh)
+- [Observatory](https://the-portal-ten.vercel.app/observatory)
+- [Owning source, tests and limitations](https://github.com/AndrewLamSingapore/the-portal)
+- [Portfolio evidence and contact](https://authority-engine-app.vercel.app/)
+
+This optional navigation guide does not establish indexing, AI ingestion, current deployment acceptance or customer outcomes. Public source, CI and deployment are separate.
