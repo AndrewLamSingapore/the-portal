@@ -67,7 +67,9 @@ test('the facilitator is deterministic and never treats popularity as truth', ()
   );
   assert.equal(facilitation.generation, 'DETERMINISTIC_FACILITATOR');
   assert.equal(facilitation.model_calls, 0);
-  assert.equal(facilitation.participant_count, 2);
+  assert.equal(facilitation.human_message_count, 2);
+  assert.equal(facilitation.participant_count, null);
+  assert.equal(facilitation.concept_count_basis, 'messages_containing_token');
   assert.equal(facilitation.disagreement_signals, 1);
   assert.equal(facilitation.open_questions.length, 1);
   assert.match(facilitation.disclosure, /never treated as truth/i);
@@ -89,4 +91,13 @@ test('a promoted message can be retrieved for evidence ingestion', async () => {
   assert.equal(message.id, posted.message.id);
   assert.equal(message.text, 'A well-supported observation');
   assert.equal(await getRoomMessage(sql, 'missing'), null);
+});
+
+test('room activity counts messages, not identities or repeated tokens',()=>{
+ const messages=[{author_kind:'human',text:'hydraulic hydraulic hydraulic restriction'},{author_kind:'human',text:'hydraulic failure'},{author_kind:'ai',text:'hydraulic'},{author_kind:'human',status:'HIDDEN',text:'hydraulic'},{author_kind:'human',consent:false,text:'hydraulic'}];
+ const result=facilitateRoom({topic:'Fixture'},messages);
+ assert.equal(result.human_message_count,2);assert.equal(result.participant_count,null);
+ assert.equal(result.shared_concepts.find(c=>c.name==='hydraulic').count,2);
+ assert.equal(result.shared_concepts.find(c=>c.name==='restriction').count,1);
+ assert.equal(result.model_calls,0);
 });
