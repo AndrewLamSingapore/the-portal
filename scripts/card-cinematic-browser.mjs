@@ -54,7 +54,8 @@ const server = createServer((request, response) => {
   if (url.pathname === '/api/health') return json({ ok: true, product_version: '6.5.0' });
   if (url.pathname === '/api/trial') return json({ counts: { FAILED: 0, TOO_EARLY: 0, ARRIVED_QUIETLY: 0 } });
   if (url.pathname.startsWith('/api/')) return json({ error: 'unexpected fixture endpoint' }, 404);
-  const relative = url.pathname === '/' || url.pathname.startsWith('/card/') ? 'index.html' : url.pathname.slice(1);
+  const publicRoutes = { '/ai-biology': 'ai-biology.html', '/evidence-lab': 'evidence-lab.html' };
+  const relative = url.pathname === '/' || url.pathname.startsWith('/card/') ? 'index.html' : (publicRoutes[url.pathname] || url.pathname.slice(1));
   const target = path.resolve(root, relative);
   if (!target.startsWith(root + path.sep)) return json({ error: 'invalid path' }, 400);
   try {
@@ -176,6 +177,81 @@ try {
     try {
       await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#grid .card', { timeout: 6000 });
+      await check(device + ' all primary navigation links fit and receive pointer input', async () => {
+        const links = page.locator('.public-links a');
+        assert.equal(await links.count(), 6, 'all primary destinations must remain present');
+        for (const link of await links.all()) {
+          const href = await link.getAttribute('href');
+          await link.scrollIntoViewIfNeeded();
+          const bounds = await link.boundingBox();
+          assert.ok(bounds && bounds.x >= -1 && bounds.x + bounds.width <= viewport.width + 1, href + ' outside viewport');
+          assert.ok(bounds.height >= 44, href + ' target shorter than 44 CSS pixels');
+          await link.click({ trial: true, timeout: 3000 });
+        }
+      });
+      await check(device + ' keyboard skip reaches main content', async () => {
+        // Trial pointer scrolling can move the sequential keyboard starting
+        // point. A real new public visit must start from a fresh document.
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
+        const skip = page.locator('a.skip-link');
+        const visited = [];
+        for (let i = 0; i < 15; i++) {
+          await page.keyboard.press('Tab');
+          visited.push(await page.evaluate(() => ({tag:document.activeElement?.tagName,id:document.activeElement?.id,href:document.activeElement?.getAttribute('href')})));
+          if (await skip.evaluate(node => node === document.activeElement)) break;
+        }
+        assert.ok(await skip.evaluate(node => node === document.activeElement), 'skip link not keyboard reachable: ' + JSON.stringify(visited));
+        assert.ok(await skip.evaluate(node => { const r = node.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'focused skip link not exposed');
+        await page.keyboard.press('Enter');
+        await page.waitForURL('**/#main');
+        const main = page.locator('#main');
+        if (!await main.evaluate(node => node.contains(document.activeElement))) await page.keyboard.press('Tab');
+        assert.ok(await main.evaluate(node => node.contains(document.activeElement)), 'skip did not advance focus into main');
+      });
+      await check(device + ' More menu exposes each link and restores state', async () => {
+        const more = page.locator('.public-more');
+        const summary = more.locator('summary');
+        assert.equal(await more.evaluate(node => node.open), false);
+        await summary.click();
+        assert.equal(await more.evaluate(node => node.open), true);
+        const links = more.locator('nav a');
+        assert.equal(await links.count(), 5);
+        for (const link of await links.all()) {
+          assert.ok((await link.innerText()).trim(), 'menu link must be named');
+          await link.click({ trial: true, timeout: 3000 });
+        }
+        await summary.click();
+        assert.equal(await more.evaluate(node => node.open), false);
+      });
+      await check(device + ' public card drawer closes via pointer and Escape and restores focus', async () => {
+        const card = page.locator('#grid button[data-id]').first();
+        const drawer = page.locator('#drawer');
+        const close = page.locator('#closeDrawer');
+        assert.ok(await drawer.evaluate(node => node.inert), 'closed drawer must be inert');
+        for (const mode of ['click','escape']) {
+          await card.click();
+          assert.equal(await drawer.getAttribute('aria-hidden'), 'false');
+          assert.ok(await close.evaluate(node => node === document.activeElement), 'drawer initial focus absent');
+          if (mode === 'click') await close.click();
+          else await page.keyboard.press('Escape');
+          assert.ok(await drawer.evaluate(node => node.inert), 'closed drawer must be inert');
+          assert.equal(await drawer.getAttribute('aria-hidden'), 'true');
+          assert.ok(await card.evaluate(node => node === document.activeElement), 'card focus not restored');
+        }
+      });
+      for (const href of ['/ai-biology','/evidence-lab']) {
+        await check(device + ' actual navigation to ' + href, async () => {
+          const response = await Promise.all([
+            page.waitForResponse(response => response.request().isNavigationRequest() && new URL(response.url()).pathname === href),
+            page.locator('.public-links a[href="' + href + '"]').click({ timeout: 3000 }),
+          ]);
+          assert.equal(response[0].status(), 200);
+          assert.equal(new URL(page.url()).pathname, href);
+        });
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
+      }
       await check(device + ' fresh homepage opens immediately and offers an optional opening', async () => {
         assert.equal(await page.locator('#portalCinematic').evaluate(node => node.hidden), true);
         assert.equal(await page.evaluate(() => sessionStorage.getItem('portal-cinematic-seen')), null);
@@ -198,6 +274,36 @@ try {
     } finally {
       await context.close();
     }
+  }
+  for (const width of [320,430,768,1024]) {
+    const {context,page}=await freshPage({width,height:850});
+    try {
+      await page.goto(base+'/', {waitUntil:'domcontentloaded'});
+      await page.waitForSelector('#grid .card', {timeout:6000});
+      await check(width + 'px primary navigation does not overflow or hide destinations', async () => {
+        const links=page.locator('.public-links a');
+        assert.equal(await links.count(),6);
+        for (const link of await links.all()) {
+          const href=await link.getAttribute('href');
+          await link.scrollIntoViewIfNeeded();
+          const bounds=await link.boundingBox();
+          assert.ok(bounds && bounds.x>=-1 && bounds.x+bounds.width<=width+1, href+' outside viewport at '+width);
+          assert.ok(bounds.height>=44,href+' target shorter than 44 CSS pixels');
+          await link.click({trial:true,timeout:3000});
+        }
+      });
+      if (width===320) await check('320px translated navigation remains accessible', async () => {
+        for (const language of ['zh','de','fr','es','ja','en']) {
+          await page.locator('select.lang-switch').first().selectOption(language);
+          for (const link of await page.locator('.public-links a').all()) {
+            await link.scrollIntoViewIfNeeded();
+            const bounds=await link.boundingBox();
+            assert.ok(bounds && bounds.x>=-1 && bounds.x+bounds.width<=width+1,language+' translated link outside viewport');
+            await link.click({trial:true,timeout:3000});
+          }
+        }
+      });
+    } finally {await context.close();}
   }
   for (const width of [390,1440]) {
     const {context,page}=await freshPage({width,height:850});
