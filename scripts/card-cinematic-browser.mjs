@@ -190,12 +190,18 @@ try {
         }
       });
       await check(device + ' keyboard skip reaches main content', async () => {
+        // Trial pointer scrolling can move the sequential keyboard starting
+        // point. A real new public visit must start from a fresh document.
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
         const skip = page.locator('a.skip-link');
+        const visited = [];
         for (let i = 0; i < 15; i++) {
           await page.keyboard.press('Tab');
+          visited.push(await page.evaluate(() => ({tag:document.activeElement?.tagName,id:document.activeElement?.id,href:document.activeElement?.getAttribute('href')})));
           if (await skip.evaluate(node => node === document.activeElement)) break;
         }
-        assert.ok(await skip.evaluate(node => node === document.activeElement), 'skip link not keyboard reachable');
+        assert.ok(await skip.evaluate(node => node === document.activeElement), 'skip link not keyboard reachable: ' + JSON.stringify(visited));
         assert.ok(await skip.evaluate(node => { const r = node.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'focused skip link not exposed');
         await page.keyboard.press('Enter');
         await page.waitForURL('**/#main');
@@ -268,6 +274,36 @@ try {
     } finally {
       await context.close();
     }
+  }
+  for (const width of [320,430,768,1024]) {
+    const {context,page}=await freshPage({width,height:850});
+    try {
+      await page.goto(base+'/', {waitUntil:'domcontentloaded'});
+      await page.waitForSelector('#grid .card', {timeout:6000});
+      await check(width + 'px primary navigation does not overflow or hide destinations', async () => {
+        const links=page.locator('.public-links a');
+        assert.equal(await links.count(),6);
+        for (const link of await links.all()) {
+          const href=await link.getAttribute('href');
+          await link.scrollIntoViewIfNeeded();
+          const bounds=await link.boundingBox();
+          assert.ok(bounds && bounds.x>=-1 && bounds.x+bounds.width<=width+1, href+' outside viewport at '+width);
+          assert.ok(bounds.height>=44,href+' target shorter than 44 CSS pixels');
+          await link.click({trial:true,timeout:3000});
+        }
+      });
+      if (width===320) await check('320px translated navigation remains accessible', async () => {
+        for (const language of ['zh','de','fr','es','ja','en']) {
+          await page.locator('select.lang-switch').first().selectOption(language);
+          for (const link of await page.locator('.public-links a').all()) {
+            await link.scrollIntoViewIfNeeded();
+            const bounds=await link.boundingBox();
+            assert.ok(bounds && bounds.x>=-1 && bounds.x+bounds.width<=width+1,language+' translated link outside viewport');
+            await link.click({trial:true,timeout:3000});
+          }
+        }
+      });
+    } finally {await context.close();}
   }
   for (const width of [390,1440]) {
     const {context,page}=await freshPage({width,height:850});
