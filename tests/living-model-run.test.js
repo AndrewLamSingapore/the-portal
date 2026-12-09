@@ -46,7 +46,7 @@ test('generation increments and prior hypotheses become memory for the next cycl
   assert.equal(memory[0].layer, 'EPISTEMIC');
 });
 
-test('only contradicted hypotheses are fossilized with explicit rejection reasons', () => {
+test('unreviewed contradictions cannot fossilize hypotheses', () => {
   const outcome = computeFossils({
     priorPopulation: [
       { id: 'HYP-G1-01', statement: 'kept', confidence: 0.5, ancestry: { parent_ids: ['OBS'] } },
@@ -55,12 +55,12 @@ test('only contradicted hypotheses are fossilized with explicit rejection reason
     priorFossils: [],
     contradictions: [{ hypothesis_id: 'HYP-G1-02', evidence_id: 'EV-1' }]
   });
-  assert.equal(outcome.rejected.length, 1);
-  assert.equal(outcome.rejected[0].id, 'HYP-G1-02');
-  assert.equal(outcome.dormant, 1);
-  assert.equal(outcome.fossils.length, 1);
-  assert.equal(outcome.fossils[0].rejection_reason, 'contradicted_by_evidence');
-  assert.equal(outcome.self_correction, true);
+  assert.equal(outcome.rejected.length,0);
+  assert.equal(outcome.dormant,2);
+  assert.equal(outcome.fossils.length,0);
+  assert.equal(outcome.self_correction,false);
+  assert.deepEqual(outcome.reviewCandidates,['HYP-G1-02']);
+  assert.equal(outcome.lifecycle_mutation_allowed,false);
 });
 
 test('omission from a new generation is not falsification', () => {
@@ -72,4 +72,10 @@ test('omission from a new generation is not falsification', () => {
   assert.equal(outcome.rejected.length, 0);
   assert.equal(outcome.dormant, 1);
   assert.equal(outcome.fossils.length, 0);
+});
+
+test('existing fossil history is preserved without treating it as new correction',()=>{
+ const priorFossils=[{id:'HISTORICAL',rejection_reason:'contradicted_by_evidence'}];
+ const r=computeFossils({priorFossils,contradictions:[{hypothesis_id:'HISTORICAL'}]});
+ assert.deepEqual(r.fossils,priorFossils);assert.notEqual(r.fossils,priorFossils);assert.equal(r.self_correction,false);
 });

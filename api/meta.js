@@ -390,7 +390,7 @@ async function handleEngineEvidence(req, res) {
     targetId: req.body?.target_id,
     concepts
   });
-  return res.status(outcome.ok ? (outcome.duplicate ? 200 : 201) : 400).json({ mode: 'LIVING_EVIDENCE', ...outcome });
+  return res.status(outcome.ok ? (outcome.duplicate ? 200 : 201) : outcome.reason === 'evidence_replay_conflict' ? 409 : outcome.reason === 'evidence_replay_unavailable' ? 503 : 400).json({ mode: 'LIVING_EVIDENCE', ...outcome });
 }
 
 async function handleContribute(req, res) {
@@ -521,7 +521,7 @@ async function handleRoomPromote(req, res) {
   const message = await getRoomMessage(db(), String(req.body?.id || ''));
   if (!message) return res.status(404).json({ error: 'Message not found' });
   const outcome = await ingestEvidence(db(), { source: `discovery-room:${message.room_id}`, summary: message.text, relation: 'neutral' });
-  return res.status(outcome.ok ? (outcome.duplicate ? 200 : 201) : 400).json({ mode: 'ROOM_PROMOTION', ...outcome });
+  return res.status(outcome.ok ? (outcome.duplicate ? 200 : 201) : outcome.reason === 'evidence_replay_conflict' ? 409 : outcome.reason === 'evidence_replay_unavailable' ? 503 : 400).json({ mode: 'ROOM_PROMOTION', ...outcome });
 }
 
 async function handleEngineRuns(req, res) {

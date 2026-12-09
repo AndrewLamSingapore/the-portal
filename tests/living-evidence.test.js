@@ -8,14 +8,16 @@ import {
 } from '../lib/living-evidence.js';
 
 function fakeSql() {
-  const rows = new Set();
+  const rows = new Map();
   const sql = async (strings, ...values) => {
     const text = strings.join('?');
     if (text.includes('create table') || text.includes('create index')) return [];
-    if (text.includes('select id from living_evidence')) return rows.has(values[0]) ? [{ id: values[0] }] : [];
+    if (text.includes('select id,source,summary,relation,target_id')) return rows.has(values[0]) ? [rows.get(values[0])] : [];
     if (text.includes('insert into living_evidence')) {
-      rows.add(values[0]);
-      return [];
+      const [id,source,summary,relation,target_id,relevance]=values;
+      if (rows.has(id)) return [];
+      rows.set(id,{id,source,summary,relation,target_id,relevance});
+      return [{id}];
     }
     return [];
   };
@@ -46,7 +48,7 @@ test('relevance is a bounded lexical similarity against known concepts', () => {
   assert.equal(assessRelevance('unrelated baking', ['energy', 'commons']), 0);
 });
 
-test('contradicting evidence contests a hypothesis and supporting evidence revives a fossil', () => {
+test('unreviewed assertions propose review but never mutate hypotheses or revive fossils', () => {
   const population = [
     { id: 'HYP-1', statement: 'Machines need shared ethics.', epistemic_class: 'INFERRED', state: 'EMERGING', confidence: 0.5, predictions: [], falsifiers: [], hard_kill_conditions: [], ancestry: {} }
   ];
@@ -57,11 +59,30 @@ test('contradicting evidence contests a hypothesis and supporting evidence reviv
     { id: 'EV-1', relation: 'contradicts', target_id: 'HYP-1', summary: 'Machines have no moral standing.' },
     { id: 'EV-2', relation: 'supports', target_id: 'FOS-1', summary: 'New data favours private energy.' }
   ];
-  const outcome = applyEvidenceToPopulation({ population, fossils, evidence });
-  assert.equal(outcome.population.find(item => item.id === 'HYP-1').state, 'CONTESTED');
-  assert.ok(outcome.contradictions.some(item => item.hypothesis_id === 'HYP-1'));
-  assert.ok(outcome.rebirths.some(item => item.id === 'FOS-1'));
-  const reborn = outcome.population.find(item => item.id === 'FOS-1');
-  assert.equal(reborn.state, 'REBORN');
-  assert.ok(reborn.ancestry.operators.includes('REBIRTH'));
+  const before=structuredClone({population,fossils,evidence});
+  const outcome=applyEvidenceToPopulation({population,fossils,evidence:[...evidence,evidence[0]]});
+  assert.deepEqual(outcome.population,population);
+  assert.notEqual(outcome.population,population);
+  assert.deepEqual(outcome.contradictions,[]);
+  assert.deepEqual(outcome.rebirths,[]);
+  assert.equal(outcome.lifecycle_mutation_allowed,false);
+  assert.deepEqual(outcome.reviewCandidates.map(x=>x.hypothesis_id),['HYP-1','FOS-1']);
+  assert.deepEqual({population,fossils,evidence},before);
+});
+test('concurrent exact replays insert only once; conflicting metadata and delimiter collisions fail closed',async()=>{
+ const {sql,rows}=fakeSql();
+ const input={source:'a',summary:'b|c',relation:'supports',targetId:'HYP-1'};
+ const results=await Promise.all(Array.from({length:8},()=>ingestEvidence(sql,input)));
+ assert.equal(results.filter(x=>x.ok&&!x.duplicate).length,1);
+ assert.equal(results.filter(x=>x.ok&&x.duplicate).length,7);
+ assert.equal(rows.size,1);
+ for(const change of [{relation:'contradicts'},{targetId:'HYP-2'},{source:'a|b',summary:'c'}]){
+  assert.equal((await ingestEvidence(sql,{...input,...change})).reason,'evidence_replay_conflict');
+ }
+ assert.equal((await ingestEvidence(sql,{...input,relation:'unknown'})).ok,false);
+ assert.equal((await ingestEvidence(sql,{...input,targetId:{}})).ok,false);
+ assert.equal((await ingestEvidence(sql,{...input,source:{}})).ok,false);
+});
+test('duplicate concept tokens cannot inflate lexical relevance',()=>{
+ assert.equal(assessRelevance('energy resources',['energy','energy','energy energy']),.5);
 });
