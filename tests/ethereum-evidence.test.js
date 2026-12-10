@@ -84,3 +84,28 @@ test('timing claims remain unsupported', async () => {
   const report = await run({ timing_evidence: 'declared-before-use' });
   assert.equal(report.checks.at(-1).result, 'UNSUPPORTED');
 });
+
+test('finality and derived fee are unavailable when provider evidence conflicts', async () => {
+  const report = await run({ sender }, { eth_getTransactionReceipt: { ...receipt, blockNumber: '0x63' } });
+  assert.equal(report.checks.at(-1).result, 'UNKNOWN');
+  assert.equal(report.finality.status, 'UNKNOWN');
+  assert.equal(report.fee_evidence.actual_execution.actual_fee_wei, null);
+});
+
+test('missing block or invalid block height cannot establish finality', async () => {
+  for (const overrides of [
+    { eth_getBlockByHash: null },
+    { eth_getTransactionByHash: { ...tx, blockNumber: null } },
+    { eth_getBlockByNumber: { ...finalized, number: 'invalid' } }
+  ]) {
+    const report = await run({ sender }, overrides);
+    assert.equal(report.finality.status, 'UNKNOWN');
+  }
+});
+
+test('unsupported receipt status is not interpreted as execution failure', async () => {
+  for (const status of ['0x2', 'invalid']) {
+    const report = await run({ execution_status: 'FAILURE' }, { eth_getTransactionReceipt: { ...receipt, status } });
+    assert.equal(report.checks.at(-1).result, 'UNKNOWN');
+  }
+});
