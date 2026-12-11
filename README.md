@@ -4,6 +4,17 @@
 
 > 简体中文：[README.zh-CN.md](README.zh-CN.md)
 
+## First-time visitor
+
+The Portal helps people turn an idea into structured questions, possible explanations and experiments to investigate. Start with the local discovery exercise to explore the deterministic workflow without an account or model call.
+
+[Open The Portal](https://the-portal-ten.vercel.app/) · [Local discovery](https://the-portal-ten.vercel.app/local-discovery) · [Architecture](ARCHITECTURE.md)
+
+**What is established:** Proposed hypotheses are not scientific discoveries; independent multi-user effectiveness and source retrieval evaluation remain separate.
+
+[Browse the complete portfolio](https://github.com/AndrewLamSingapore#selected-projects).
+
+
 [**Open The Portal ↗**](https://the-portal-ten.vercel.app/) · [**Discuss this project**](https://authority-engine-app.vercel.app/contact?source=portal) · [**Meet Andrew Lam**](https://authority-engine-app.vercel.app/about)
 
 **From ideas to cumulative discovery.** THE PORTAL is an open evolutionary discovery intelligence prototype: explore an idea alone, develop a question in a collective discussion room, or inspect the living engine through its public Observatory. Sources, hypotheses, deterministic guidance and model output retain separate evidence labels.
