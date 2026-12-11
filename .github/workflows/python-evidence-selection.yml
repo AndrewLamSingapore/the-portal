@@ -4,6 +4,8 @@ on:
     paths:
       - 'scripts/evidence_selection.py'
       - 'scripts/test_evidence_selection.py'
+      - 'scripts/experiment_cover.py'
+      - 'scripts/test_experiment_cover.py'
       - 'lib/evidence-selection.js'
       - 'lib/evolution.js'
       - '.github/workflows/python-evidence-selection.yml'
@@ -12,6 +14,8 @@ on:
     paths:
       - 'scripts/evidence_selection.py'
       - 'scripts/test_evidence_selection.py'
+      - 'scripts/experiment_cover.py'
+      - 'scripts/test_experiment_cover.py'
       - 'lib/evidence-selection.js'
       - 'lib/evolution.js'
       - '.github/workflows/python-evidence-selection.yml'
@@ -32,3 +36,4 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s scripts -p test_evidence_selection.py -v
+      - run: python -m unittest discover -s scripts -p test_experiment_cover.py -v
