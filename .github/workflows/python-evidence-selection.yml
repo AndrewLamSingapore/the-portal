@@ -2,6 +2,8 @@ name: Python evidence selection parity
 on:
   pull_request:
     paths:
+      - 'portal_core/**'
+      - 'scripts/test_portal_core_cli.py'
       - 'scripts/evidence_selection.py'
       - 'scripts/test_evidence_selection.py'
       - 'scripts/experiment_cover.py'
@@ -12,6 +14,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'portal_core/**'
+      - 'scripts/test_portal_core_cli.py'
       - 'scripts/evidence_selection.py'
       - 'scripts/test_evidence_selection.py'
       - 'scripts/experiment_cover.py'
@@ -37,3 +41,5 @@ jobs:
           node-version: '22'
       - run: python -m unittest discover -s scripts -p test_evidence_selection.py -v
       - run: python -m unittest discover -s scripts -p test_experiment_cover.py -v
+
+      - run: python -m unittest discover -s scripts -p test_portal_core_cli.py -v
