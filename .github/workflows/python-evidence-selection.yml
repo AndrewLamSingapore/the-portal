@@ -1,0 +1,34 @@
+name: Python evidence selection parity
+on:
+  pull_request:
+    paths:
+      - 'scripts/evidence_selection.py'
+      - 'scripts/test_evidence_selection.py'
+      - 'lib/evidence-selection.js'
+      - 'lib/evolution.js'
+      - '.github/workflows/python-evidence-selection.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/evidence_selection.py'
+      - 'scripts/test_evidence_selection.py'
+      - 'lib/evidence-selection.js'
+      - 'lib/evolution.js'
+      - '.github/workflows/python-evidence-selection.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: '22'
+      - run: python -m unittest discover -s scripts -p test_evidence_selection.py -v
