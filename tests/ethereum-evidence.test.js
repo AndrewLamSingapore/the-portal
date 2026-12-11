@@ -109,3 +109,11 @@ test('unsupported receipt status is not interpreted as execution failure', async
     assert.equal(report.checks.at(-1).result, 'UNKNOWN');
   }
 });
+
+test('receipt alone cannot establish a derived execution fee', async () => {
+  const report = await run({ execution_status: 'SUCCESS' }, { eth_getTransactionByHash: null });
+  assert.equal(report.checks.at(-1).result, 'UNKNOWN');
+  assert.equal(report.finality.status, 'PENDING_OR_UNKNOWN');
+  assert.equal(report.fee_evidence.actual_execution.actual_fee_wei, null);
+  assert.equal(report.retained_evidence.receipt.transactionHash, hash);
+});
