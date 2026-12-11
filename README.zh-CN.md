@@ -2,6 +2,19 @@
 
 # The Portal
 
+> English: [README.md](README.md)
+
+## 初次访问
+
+The Portal（探索门户）帮助用户把想法转化为结构化问题、可能的解释及可供研究的实验。可从本地发现练习开始，无需账户或模型调用，即可体验确定性流程。
+
+[打开 The Portal](https://the-portal-ten.vercel.app/) · [本地发现](https://the-portal-ten.vercel.app/local-discovery) · [架构](ARCHITECTURE.md)
+
+**当前边界：** 提出的假设不是科学发现；独立的多用户有效性与来源检索评估仍需验证。
+
+[浏览完整作品集](https://github.com/AndrewLamSingapore/AndrewLamSingapore/blob/main/README.zh-CN.md#精选项目)。
+
+
 [**打开 The Portal ↗**](https://the-portal-ten.vercel.app/) · [**讨论本项目**](https://authority-engine-app.vercel.app/contact?source=portal) · [**认识 Andrew Lam**](https://authority-engine-app.vercel.app/about)
 
 **从想法到累积式发现。** THE PORTAL 是一个开放的进化式发现智能原型：你可以独自探索一个想法，在集体讨论室里打磨一个问题，或通过其公开观测站检视这台活引擎。来源、假设、确定性引导与模型输出始终保持各自的证据标签。
