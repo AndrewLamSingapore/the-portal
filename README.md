@@ -4,6 +4,17 @@
 
 > 简体中文：[README.zh-CN.md](README.zh-CN.md)
 
+## First-time visitor
+
+The Portal helps people turn an idea into structured questions, possible explanations and experiments to investigate. Start with the local discovery exercise to explore the deterministic workflow without an account or model call.
+
+[Open The Portal](https://the-portal-ten.vercel.app/) · [Local discovery](https://the-portal-ten.vercel.app/local-discovery) · [Architecture](ARCHITECTURE.md)
+
+**What is established:** Proposed hypotheses are not scientific discoveries; independent multi-user effectiveness and source retrieval evaluation remain separate.
+
+[Browse the complete portfolio](https://github.com/AndrewLamSingapore#selected-projects).
+
+
 [**Open The Portal ↗**](https://the-portal-ten.vercel.app/) · [**Discuss this project**](https://authority-engine-app.vercel.app/contact?source=portal) · [**Meet Andrew Lam**](https://authority-engine-app.vercel.app/about)
 
 **From ideas to cumulative discovery.** THE PORTAL is an open evolutionary discovery intelligence prototype: explore an idea alone, develop a question in a collective discussion room, or inspect the living engine through its public Observatory. Sources, hypotheses, deterministic guidance and model output retain separate evidence labels.
@@ -351,3 +362,8 @@ node --test tests/portable-discovery.test.js
 Copy just the Python file to any machine with Python 3.10+. The exported artifact is intended to match the existing browser export, including the three deterministic untested hypotheses, zero archive matches, zero model calls and no sources. No Node, pip, database, hosted runtime, or internet is needed for Python execution; Node is needed for the cross-runtime parity test only. Output is JSON with escaped Chinese characters for terminal compatibility. No full briefing, follow-up history, semantic retrieval, or model inference is implemented by this standalone tool. Nothing is persisted unless the operator explicitly redirects the output. Use non-sensitive entries. Python version is not a replacement for the owning hosted Portal.
 
 中文：纯 Python 生成概念草稿，支持原有中英文导出格式。不联网、不调用模型、不检索档案；所有假设和实验均未验证。
+
+
+## Technical interview and independent reproduction
+
+[Technical assessment, reproduction exercise and reviewer criteria](TECHNICAL_ASSESSMENT.md). Independent execution and interview results are not yet certified.
