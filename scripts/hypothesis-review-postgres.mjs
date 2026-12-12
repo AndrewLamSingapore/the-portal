@@ -41,4 +41,10 @@ assert.deepEqual(await call(input(1),a,0,reviewHypothesis(input(1)),restored),fi
 assert.equal(await sql('select count(*) from portal_review_candidate.receipts;',restored),'2');
 console.log('PASS: disposable hypothesis review receipts, exact replay, concurrent CAS, denial and restore');
 const {verifyAuthorizedReview}=await import('./hypothesis-review-auth-postgres.mjs');
-await verifyAuthorizedReview({sql,lit,json,input});
+await verifyAuthorizedReview({sql,lit,json,input,restore:async()=>{
+ const fullDump=await command(['exec',container,'pg_dump','-U','postgres','-d',db,'--schema=portal_review_candidate','--no-owner']);
+ const target='portal_review_authorized_restore';
+ await command(['exec',container,'createdb','-U','postgres',target]);
+ await sql(fullDump,target);
+ return query=>sql(query,target);
+}});
