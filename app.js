@@ -711,6 +711,8 @@ function trapDrawerFocus(event) {
 }
 
 async function loadPortal() {
+  // Only restore the entry deep link; a card opened by the visitor during startup owns its focus.
+  const entryCard = requestedCardId();
   const [archiveResult, graphResult, healthResult] = await Promise.allSettled([
     fetch('/api/archive?limit=60', { cache: 'no-store' }).then(response => {
       if (!response.ok) throw new Error('archive');
@@ -738,7 +740,7 @@ async function loadPortal() {
   drawGraph();
   await loadTrialVerdicts();
   const requested = requestedCardId();
-  if (requested) {
+  if (entryCard && requested === entryCard && !el('drawer').classList.contains('open')) {
     if (artifactById(requested)) showArtifact(requested, null, { replace: true });
     else announceCardNotice(`No card is filed under "${requested}". The exhibition is open below; the link may be out of date.`);
   }

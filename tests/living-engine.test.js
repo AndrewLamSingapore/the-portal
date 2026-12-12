@@ -8,6 +8,7 @@ import {
   setEngineKilled,
   enqueueJob,
   claimNextJob,
+  checkpointJob,
   completeJob,
   appendAudit,
   listPublicRuns
@@ -33,31 +34,37 @@ function fakeSql() {
       jobs.set(id, job);
       return [job];
     }
-    if (text.includes("status='RUNNING'")) {
-      const job = [...jobs.values()].find(item => item.status === 'QUEUED');
+    if (text.includes("set status='RUNNING'")) {
+      const [owner, , kind] = values;
+      const job = [...jobs.values()].find(item => (!kind || item.kind === kind) &&
+        (item.status === 'QUEUED' || (item.status === 'RUNNING' && item.lease_expires_at === 'expired')));
       if (!job) return [];
       job.status = 'RUNNING';
       job.attempt += 1;
-      job.lease_owner = values[0];
+      job.lease_owner = owner;
       job.lease_expires_at = 'future';
-      return [job];
+      return [{ ...job }];
     }
     if (text.includes('set checkpoint=')) {
-      const id = values[1];
+      const [checkpoint, id, owner, attempt] = values;
       const job = jobs.get(id);
-      if (job) job.checkpoint = { ...job.checkpoint, ...JSON.parse(values[0]) };
-      return [];
+      if (!job || job.status !== 'RUNNING' || job.lease_owner !== owner ||
+        job.attempt !== attempt || job.lease_expires_at !== 'future') return [];
+      job.checkpoint = { ...job.checkpoint, ...JSON.parse(checkpoint) };
+      return [{ id }];
     }
     if (text.includes('finished_at=now()')) {
-      const id = values[3];
+      const [status, result, error, id, owner, attempt, event, detail] = values;
       const job = jobs.get(id);
-      if (job) {
-        job.status = values[0];
-        job.result = JSON.parse(values[1]);
-        job.error = values[2];
-        job.lease_owner = null;
-      }
-      return [];
+      if (!job || job.status !== 'RUNNING' || job.lease_owner !== owner ||
+        job.attempt !== attempt || job.lease_expires_at !== 'future') return [];
+      job.status = status;
+      job.result = JSON.parse(result);
+      job.error = error;
+      job.lease_owner = null;
+      job.lease_expires_at = null;
+      audit.push({ event, job_id: id, detail: JSON.parse(detail) });
+      return [{ job_id: id }];
     }
     if (text.includes('insert into living_audit')) {
       audit.push({ event: values[0], job_id: values[1], detail: JSON.parse(values[2]) });
@@ -157,9 +164,34 @@ test('a full cycle completes with an audit trail and a sanitised public feed', a
 test('failed jobs record an error without leaking internal detail', async () => {
   const { sql, audit } = fakeSql();
   const job = await enqueueJob(sql, { idempotencyKey: 'LIVING_CYCLE:fail', payload: {} });
-  await completeJob(sql, job.id, { status: 'FAILED', error: 'cycle exploded' });
-  assert.ok(audit.length === 0 || audit.every(entry => entry.job_id !== job.id));
+  const claimed = await claimNextJob(sql, { owner: 'test' });
+  assert.equal(await completeJob(sql, claimed, { status: 'FAILED', error: 'cycle exploded' }), true);
+  assert.equal(audit.filter(entry => entry.event === 'job.failed' && entry.job_id === job.id).length, 1);
   const runs = await listPublicRuns(sql);
   assert.equal(runs[0].status, 'FAILED');
   assert.equal(runs[0].error, 'cycle exploded');
+});
+
+test('claim kind is respected and expired or stale attempts cannot write', async () => {
+  const { sql, jobs, audit } = fakeSql();
+  await enqueueJob(sql, { kind: 'OTHER', idempotencyKey: 'other' });
+  const expected = await enqueueJob(sql, { idempotencyKey: 'expected' });
+  const first = await claimNextJob(sql, { owner: 'same-worker', kind: 'LIVING_CYCLE' });
+  assert.equal(first.id, expected.id);
+  assert.equal(await checkpointJob(sql, first, { first: true }), true);
+  jobs.get(first.id).lease_expires_at = 'expired';
+  assert.equal(await checkpointJob(sql, first, { stale: true }), false);
+  assert.equal(await completeJob(sql, first), false);
+  const second = await claimNextJob(sql, { owner: 'same-worker', kind: 'LIVING_CYCLE' });
+  assert.equal(second.id, first.id);
+  assert.equal(second.attempt, first.attempt + 1);
+  assert.equal(await checkpointJob(sql, first, { stale: true }), false);
+  assert.equal(await completeJob(sql, first), false);
+  assert.equal(await completeJob(sql, {...second, lease_owner: 'wrong'}), false);
+  assert.equal(await checkpointJob(sql, second, { fresh: true }), true);
+  assert.equal(await completeJob(sql, second, { result: { winner: true } }), true);
+  assert.equal(await completeJob(sql, second), false);
+  assert.equal(jobs.get(second.id).checkpoint.stale, undefined);
+  assert.deepEqual(jobs.get(second.id).result, { winner: true });
+  assert.equal(audit.filter(x => x.event === 'job.completed').length, 1);
 });

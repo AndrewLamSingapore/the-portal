@@ -240,6 +240,34 @@ try {
           assert.ok(await card.evaluate(node => node === document.activeElement), 'card focus not restored');
         }
       });
+      await check(device + ' delayed startup never replaces a visitor-owned drawer focus target', async () => {
+        const fresh = await freshPage(viewport);
+        let release;
+        const held = new Promise(resolve => { release = resolve; });
+        let intercepted;
+        const started = new Promise(resolve => { intercepted = resolve; });
+        try {
+          await fresh.page.route('**/api/trial?*', async route => {
+            intercepted();
+            await held;
+            await route.abort('failed');
+          });
+          await fresh.page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+          const card = fresh.page.locator('#grid button[data-id]').first();
+          await card.waitFor({ state: 'visible', timeout: 6000 });
+          await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(new Error('trial request was not intercepted')), 6000))]);
+          await card.click();
+          assert.equal(await fresh.page.locator('#drawer').getAttribute('aria-hidden'), 'false');
+          release();
+          await fresh.page.getByText('Public verdicts are temporarily unavailable. The evidence remains open for inspection.', { exact: true }).waitFor({ timeout: 6000 });
+          await fresh.page.keyboard.press('Escape');
+          assert.equal(await fresh.page.locator('#drawer').getAttribute('aria-hidden'), 'true');
+          assert.ok(await card.evaluate(node => node === document.activeElement), 'delayed startup must not replace the original opener');
+        } finally {
+          release();
+          await fresh.context.close();
+        }
+      });
       for (const href of ['/ai-biology','/evidence-lab']) {
         await check(device + ' actual navigation to ' + href, async () => {
           const response = await Promise.all([

@@ -42,6 +42,7 @@ jobs:
           npm run test:admission:postgres
           npm run test:budget:postgres
           node scripts/hypothesis-review-postgres.mjs
+          node scripts/living-engine-postgres.mjs
       - run: npm run synthetic:result
       - name: Verify the PRIME authorization contract
         run: npm run prime:authorization

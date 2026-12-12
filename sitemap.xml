@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://the-portal-ten.vercel.app/</loc></url>
   <url><loc>https://the-portal-ten.vercel.app/ai-biology</loc></url>
   <url><loc>https://the-portal-ten.vercel.app/evidence-lab</loc></url>
@@ -7,4 +7,6 @@
   <url><loc>https://the-portal-ten.vercel.app/cloud-support</loc></url>
   <url><loc>https://the-portal-ten.vercel.app/observatory</loc></url>
   <url><loc>https://the-portal-ten.vercel.app/discover-together</loc></url>
+  <url><loc>https://the-portal-ten.vercel.app/local-discovery</loc><xhtml:link rel="alternate" hreflang="en" href="https://the-portal-ten.vercel.app/local-discovery"/><xhtml:link rel="alternate" hreflang="zh-CN" href="https://the-portal-ten.vercel.app/local-discovery-zh"/></url>
+  <url><loc>https://the-portal-ten.vercel.app/local-discovery-zh</loc><xhtml:link rel="alternate" hreflang="en" href="https://the-portal-ten.vercel.app/local-discovery"/><xhtml:link rel="alternate" hreflang="zh-CN" href="https://the-portal-ten.vercel.app/local-discovery-zh"/></url>
 </urlset>
