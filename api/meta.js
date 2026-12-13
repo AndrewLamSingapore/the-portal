@@ -25,25 +25,11 @@ const SCHEMA_VERSION = 6;
 const EXPERIENCE = 'Continuous Futures Model';
 const META_ROUTES = new Set(['benchmark', 'capabilities', 'contribute', 'contribute-moderate', 'discover', 'ecosystem-event', 'engine-budget', 'engine-evidence', 'engine-kill', 'engine-model-run', 'engine-run', 'engine-runs', 'engine-tick', 'evidence', 'evidence-lab', 'experiment-result', 'manifest', 'metrics', 'observatory', 'prime', 'prime-experiment', 'prime-publish', 'prime-report', 'readiness', 'room-facilitate', 'room-messages', 'room-moderate', 'room-promote', 'rooms', 'status', 'verify', 'version', 'v2']);
 
-const aiBuckets = globalThis.__portalAiBuckets || (globalThis.__portalAiBuckets = new Map());
-const AI_WINDOW_MS = 3_600_000;
-const AI_MAX_PER_WINDOW = 3;
-function aiDiscoveryAllowed(req) {
-  const now = Date.now();
-  for (const [key, bucket] of aiBuckets) if (now - bucket.start >= AI_WINDOW_MS) aiBuckets.delete(key);
-  const trusted = process.env.VERCEL ? req.headers?.['x-vercel-forwarded-for'] : req.socket?.remoteAddress;
-  const key = crypto.createHash('sha256').update(String(trusted || 'unknown').split(',')[0].trim()).digest('hex');
-  const bucket = aiBuckets.get(key);
-  if (!bucket) { aiBuckets.set(key, { start: now, count: 1 }); return true; }
-  if (bucket.count >= AI_MAX_PER_WINDOW) return false;
-  bucket.count += 1;
-  return true;
-}
-
+const CONTRIBUTION_WINDOW_MS = 3_600_000;
 const contributionBuckets = globalThis.__portalContributionBuckets || (globalThis.__portalContributionBuckets = new Map());
 function contributionAllowed(req) {
   const now = Date.now();
-  for (const [key, bucket] of contributionBuckets) if (now - bucket.start >= AI_WINDOW_MS) contributionBuckets.delete(key);
+  for (const [key, bucket] of contributionBuckets) if (now - bucket.start >= CONTRIBUTION_WINDOW_MS) contributionBuckets.delete(key);
   const trusted = process.env.VERCEL ? req.headers?.['x-vercel-forwarded-for'] : req.socket?.remoteAddress;
   const key = crypto.createHash('sha256').update(String(trusted || 'unknown').split(',')[0].trim()).digest('hex');
   const bucket = contributionBuckets.get(key);
@@ -337,29 +323,8 @@ async function handleDiscover(req, res) {
   const briefing = buildBriefing({ query, graph, semanticStatus: semantic.status, ranked, expanded, followup });
 
   if (req.body?.mode === 'ai') {
-    if (!aiDiscoveryAllowed(req)) {
-      briefing.stages.hypothesize.disclosure += ' AI discovery limit reached for this session; deterministic scaffolds retained.';
-      briefing.grounding.ai = { mode: 'DETERMINISTIC_FALLBACK', reason: 'rate_limited' };
-    } else {
-      const ai = await runDiscoveryAI(query);
-      if (ai.status === 'COMPLETED') {
-      briefing.stages.hypothesize.generation = 'MODEL_ORIGINATED';
-      briefing.stages.hypothesize.model = ai.model;
-      briefing.stages.hypothesize.candidates = ai.candidates;
-      briefing.stages.hypothesize.disclosure = 'AI-generated hypotheses with visible epistemic labels and falsifiers, gated by the living model budget.';
-      briefing.stages.challenge.notes = ai.candidates.map(candidate => ({
-        candidate_id: candidate.id,
-        challenge: 'What evidence would most efficiently separate this hypothesis from its strongest alternative?',
-        confounder: 'A third factor could explain both the claim and its apparent support.',
-        uncertainty: 'Confidence is model-assigned and remains provisional until evidence is attached.'
-      }));
-      briefing.grounding.ai = { mode: 'MODEL_ORIGINATED', model: ai.model, expenditure_micro_usd: ai.expenditure_micro_usd };
-      briefing.safety.model_calls = 1;
-      } else {
-        briefing.stages.hypothesize.disclosure += ' AI discovery is disabled, blocked or over budget; deterministic scaffolds retained.';
-        briefing.grounding.ai = { mode: 'DETERMINISTIC_FALLBACK', reason: ai.reason || ai.status };
-      }
-    }
+    briefing.stages.hypothesize.disclosure += ' External model discovery is retired; deterministic scaffolds retained.';
+    briefing.grounding.ai = { mode: 'DETERMINISTIC_FALLBACK', reason: 'External model discovery retired; deterministic scaffolds remain active' };
   }
 
   return res.status(200).json({
@@ -368,10 +333,6 @@ async function handleDiscover(req, res) {
     mode: 'DISCOVERY_STUDIO',
     ...briefing
   });
-}
-
-async function runDiscoveryAI() {
-  return { status: 'DISABLED', reason: 'External model discovery retired; deterministic scaffolds remain active' };
 }
 
 async function handleEngineEvidence(req, res) {

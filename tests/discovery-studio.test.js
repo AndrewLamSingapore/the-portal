@@ -93,3 +93,54 @@ test('follow-up briefing carries lineage and marks the new turn', () => {
   }
   assert.ok(briefing.stages.hypothesize.candidates.every(candidate => candidate.turn === 2));
 });
+
+test('legacy AI discovery mode remains deterministic and uses shared search admission', async () => {
+  const { neonConfig } = await import('@neondatabase/serverless');
+  const { default: handler } = await import('../api/meta.js');
+  const keys = ['DATABASE_URL', 'OPENAI_API_KEY', 'PORTAL_DISCOVERY_AI_ENABLED'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  const originalFetch = globalThis.fetch;
+  const originalDbFetch = neonConfig.fetchFunction;
+  let hits = 0, networkCalls = 0;
+  let denied = false;
+  process.env.DATABASE_URL = ['postgresql:', '//fixture:fixture@fixture.invalid/portal'].join('');
+  process.env.OPENAI_API_KEY = 'synthetic-test-not-a-key';
+  process.env.PORTAL_DISCOVERY_AI_ENABLED = '1';
+  globalThis.fetch = async () => { networkCalls++; throw Error('Unexpected external transport'); };
+  neonConfig.fetchFunction = async (_url, options) => {
+    const { query } = JSON.parse(options.body);
+    let rows = [];
+    if (query.includes('portal_search_limits') && query.includes('returning hits')) {
+      hits++;
+      rows = [{ hits: denied ? 101 : 1 }];
+    } else if (!/^\s*(create|alter|select)\b/i.test(query)) {
+      throw Error('Unexpected SQL in discovery fixture');
+    }
+    const names = Object.keys(rows[0] || {});
+    return { ok: true, json: async () => ({ fields: names.map(name => ({ name, dataTypeID: 23 })), rows: rows.map(row => names.map(name => String(row[name]))) }) };
+  };
+  try {
+    async function request() {
+      const res = { headers: {}, setHeader(k,v){this.headers[k]=v;}, status(code){this.statusCode=code;return this;}, json(body){this.body=body;return this;} };
+      await handler({ method: 'POST', query: { route: 'discover' }, headers: {}, socket: { remoteAddress: '192.0.2.1' }, body: { query: 'Could better records reduce waste?', mode: 'ai' } }, res);
+      return res;
+    }
+    for (let i = 0; i < 4; i++) {
+      const res = await request();
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.safety.model_calls, 0);
+      assert.equal(res.body.stages.hypothesize.generation, 'DETERMINISTIC_HEURISTIC');
+      assert.equal(res.body.grounding.ai.mode, 'DETERMINISTIC_FALLBACK');
+      assert.match(res.body.grounding.ai.reason, /retired/);
+    }
+    assert.equal(hits, 8);
+    denied = true;
+    const rejected = await request();
+    assert.equal(rejected.statusCode, 429);
+    assert.equal(networkCalls, 0);
+  } finally {
+    neonConfig.fetchFunction = originalDbFetch;
+    globalThis.fetch = originalFetch;
+    for (const key of keys) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; }
+  }
+});
