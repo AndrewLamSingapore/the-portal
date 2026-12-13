@@ -26,7 +26,7 @@ export function relayPrincipal(authorization, env = process.env) {
     } catch {
       return { configured: false };
     }
-    const valid = token => typeof token === 'string' && /^[A-Za-z0-9._~+\\/-]+=*$/.test(token) && token.length >= 32;
+    const valid = token => typeof token === 'string' && token.length >= 32 && authorized('Bearer ' + token, token);
     const tokens = [consumer, ...entries.map(([, token]) => token)];
     if (!valid(consumer) || entries.some(([source, token]) => !SOURCES.has(source) || !valid(token))
         || new Set(tokens).size !== tokens.length
