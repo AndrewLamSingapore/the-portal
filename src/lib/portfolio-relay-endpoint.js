@@ -1,17 +1,17 @@
 import { assertContract } from './generated/portfolio-contracts.js';
 import { acknowledgePortfolioEvents, claimPortfolioEvents, enqueuePortfolioEvent, portfolioOutboxStatus, redrivePortfolioEvents } from './portfolio-events.js';
-import { authorized } from './relay-auth.js';
+import { relayPrincipal } from './relay-auth.js';
 
 export async function handlePortfolioRelay(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  if (!process.env.PORTFOLIO_RELAY_TOKEN && !process.env.PRIME_TRUST_ABEX_RELAY_TOKEN) return res.status(503).json({ error: 'relay_not_configured' });
-  const legacy = authorized(req.headers?.authorization);
-  const consumer = authorized(req.headers?.authorization, process.env.PRIME_TRUST_ABEX_RELAY_TOKEN);
-  if (!legacy && !consumer) return res.status(401).json({ error: 'unauthorized' });
+  const principal = relayPrincipal(req.headers?.authorization);
+  if (!principal.configured) return res.status(503).json({ error: 'relay_not_configured' });
+  if (!principal.consumer && !principal.source) return res.status(401).json({ error: 'unauthorized' });
   const started = Date.now();
   try {
     if (req.method === 'GET') {
+      if (!principal.consumer) return res.status(403).json({ error: 'operation_denied' });
       const result = await claimPortfolioEvents({ limit: req.query?.limit, visibilitySeconds: req.query?.visibility_seconds });
       console.log(JSON.stringify({ level: 'info', message: 'portfolio_relay_claim', route: '/api/portfolio-relay', count: result.events.length, duration_ms: Date.now() - started }));
       return res.status(200).json({ ok: true, ...result });
@@ -21,7 +21,13 @@ export async function handlePortfolioRelay(req, res) {
       return res.status(405).json({ error: 'method_not_allowed' });
     }
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    if (!legacy && !['ack','status'].includes(body.action)) return res.status(403).json({error:'operation_denied'});
+    if (body.action === 'publish') {
+      if (!principal.legacy && (!principal.source || principal.source !== body.event?.source)) {
+        return res.status(403).json({ error: 'operation_denied' });
+      }
+    } else if (!principal.consumer || (body.action === 'redrive' && !principal.legacy)) {
+      return res.status(403).json({ error: 'operation_denied' });
+    }
     if (body.action === 'publish') {
       assertContract('portfolio-event-v1', body.event);
       const result = await enqueuePortfolioEvent(body.event);
@@ -45,7 +51,7 @@ export async function handlePortfolioRelay(req, res) {
     }
     return res.status(400).json({ error: 'unsupported_action' });
   } catch (error) {
-    console.error(JSON.stringify({ level: 'error', message: 'portfolio_relay_failed', route: '/api/portfolio-relay', error: String(error?.message || error), duration_ms: Date.now() - started }));
+    console.error(JSON.stringify({ level: 'error', message: 'portfolio_relay_failed', route: '/api/portfolio-relay', error_type: error?.name || 'Error', duration_ms: Date.now() - started }));
     const status = /contract|must|required|invalid/i.test(String(error?.message || error)) ? 422 : 500;
     return res.status(status).json({ error: status === 422 ? 'invalid_event' : 'relay_failed' });
   }
