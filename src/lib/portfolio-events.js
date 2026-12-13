@@ -26,7 +26,12 @@ export async function enqueuePortfolioEvent(event) {
   const sql = await database();
   if (!sql) return { queued: false, reason: 'DATABASE_URL not configured', event_id: event.event_id };
   await ensurePortfolioOutbox();
-  await sql`insert into portfolio_event_outbox(event_id,event_json) values(${event.event_id},${JSON.stringify(event)}::jsonb) on conflict(event_id) do nothing`;
+  const canonical = JSON.stringify(event);
+  const inserted = await sql`insert into portfolio_event_outbox(event_id,event_json) values(${event.event_id},${canonical}::jsonb) on conflict(event_id) do nothing returning event_id`;
+  if (!inserted.length) {
+    const existing = await sql`select event_id from portfolio_event_outbox where event_id=${event.event_id} and event_json=${canonical}::jsonb`;
+    if (!existing.length) return { queued: false, conflict: true, reason: 'event_id_conflict', event_id: event.event_id };
+  }
   return { queued: true, event_id: event.event_id };
 }
 
@@ -75,6 +80,10 @@ export async function emitToPrime(event, { baseUrl = process.env.PRIME_BASE_URL,
 }
 
 export async function deliverPortfolioOutbox({ limit = 20, fetchImpl = fetch } = {}) {
+  // A disabled direct sender must not consume retries intended for the pull relay.
+  if (!process.env.PRIME_BASE_URL?.trim() || !process.env.PRIME_SPINE_TOKEN?.trim()) {
+    return { processed: 0, delivered: 0, dead: 0, mode: 'pull_relay' };
+  }
   const sql = await database();
   if (!sql) return { processed: 0, delivered: 0, dead: 0, reason: 'DATABASE_URL not configured' };
   await ensurePortfolioOutbox();
