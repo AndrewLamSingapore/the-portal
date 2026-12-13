@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { neonConfig } from '@neondatabase/serverless';
-import handler from '../api/artifact.js';
-import { ADMISSION_POLICY, ensureGenerationAdmission } from '../lib/generation-admission.js';
+import { ADMISSION_POLICY, ensureGenerationAdmission, admitGeneration, finishGeneration } from '../lib/generation-admission.js';
 import { ARTIFACT_GENERATION_LIMITS } from '../lib/artifact-generation.js';
 
 function body(rows = []) {
@@ -56,53 +55,37 @@ async function fixture(run, { database = true, available = true, reason = 'admit
     }
   }
 }
-async function request() {
-  const response = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; },
-    status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-  await handler({ method: 'POST', headers: {}, socket: { remoteAddress: '2001:db8::1' }, body: { mode: 'wander' } }, response);
-  return response;
-}
-test('missing durable admission database fails closed before any provider request', async () => fixture(async state => {
-  assert.equal((await request()).statusCode, 503); assert.equal(state.providerCalls, 0);
-}, { database: false }));
-test('unavailable durable admission database fails closed before any provider request', async () => fixture(async state => {
-  assert.equal((await request()).statusCode, 503); assert.equal(state.providerCalls, 0);
-}, { available: false }));
-test('unacknowledged possibly committed admission is never retried or sent to provider', async () => fixture(async state => {
-  assert.equal((await request()).statusCode, 503);
-  assert.equal(state.admissions, 1); assert.equal(state.reservations, 1);
-  assert.equal(state.providerCalls, 0); assert.equal(state.finishes, 0);
-}, { unknown: true }));
-test('malformed admission acknowledgment fails closed', async () => fixture(async state => {
-  assert.equal((await request()).statusCode, 503); assert.equal(state.providerCalls, 0);
-}, { malformed: true }));
-test('exhausted lifetime credit returns predictable unavailable response without provider work', async () => fixture(async state => {
-  const response = await request();
-  assert.equal(response.statusCode, 503); assert.match(response.body.error, /credit is exhausted/);
-  assert.equal(state.providerCalls, 0); assert.equal(state.finishes, 0);
-}, { reason: 'credit_exhausted' }));
-for (const reason of ['client_rate_limited', 'global_rate_limited', 'concurrency_limited']) {
-  test(reason + ' denies transport and provides a bounded retry delay', async () => fixture(async state => {
-    const response = await request(); assert.equal(response.statusCode, 429);
-    assert.equal(response.headers['Retry-After'], '42'); assert.equal(state.providerCalls, 0);
+const clientHash = 'a'.repeat(64);
+test('retained admission rejects missing or unavailable database', async () => {
+  await fixture(async state => { await assert.rejects(admitGeneration(clientHash), /Shared generation controls unavailable/); assert.equal(state.providerCalls, 0); }, { database: false });
+  await fixture(async state => { await assert.rejects(admitGeneration(clientHash), /Shared generation controls unavailable/); assert.equal(state.providerCalls, 0); }, { available: false });
+});
+test('unknown or malformed admission is never retried', async () => {
+  for (const options of [{ unknown: true }, { malformed: true }]) {
+    await fixture(async state => {
+      await assert.rejects(admitGeneration(clientHash), /Shared generation controls unavailable/);
+      assert.equal(state.admissions, 1); assert.equal(state.providerCalls, 0); assert.equal(state.finishes, 0);
+    }, options);
+  }
+});
+for (const reason of ['credit_exhausted', 'client_rate_limited', 'global_rate_limited', 'concurrency_limited']) {
+  test('retained admission reports ' + reason, async () => fixture(async state => {
+    const result = await admitGeneration(clientHash);
+    assert.equal(result.accepted, false); assert.equal(result.reason, reason);
+    assert.equal(state.providerCalls, 0); assert.equal(state.finishes, 0);
   }, { reason }));
 }
-test('one acknowledged reservation covers both upstream attempts and lease completion only', async () => fixture(async state => {
-  const response = await request(); assert.equal(response.statusCode, 502);
-  assert.equal(state.admissions, 1); assert.equal(state.reservations, 1); assert.equal(state.providerCalls, 2); assert.equal(state.finishes, 1);
-  assert.equal(response.headers['X-Portal-Generation-Policy'], ADMISSION_POLICY.id);
-  assert.equal(response.headers['X-Portal-Generation-Allowance-MicroUSD'], '10000000');
-  assert.equal(response.headers['X-Portal-Generation-Reserved-MicroUSD'], '1080000');
-  assert.equal(response.headers['X-Portal-Generation-Remaining-MicroUSD'], '8920000');
-  assert.equal(Object.hasOwn(response.body, 'allowance_micro_usd'), false);
+test('retained admission reserves once and completion does not call provider', async () => fixture(async state => {
+  const result = await admitGeneration(clientHash);
+  assert.equal(result.accepted, true); assert.equal(result.reserved_micro_usd, 1080000); assert.equal(result.remaining_micro_usd, 8920000);
+  await finishGeneration(result.request_id);
+  assert.equal(state.reservations, 1); assert.equal(state.finishes, 1); assert.equal(state.providerCalls, 0);
 }));
-test('failed lease completion preserves original response and uncertain reservation', async () => fixture(async state => {
-  assert.equal((await request()).statusCode, 502);
-  assert.equal(state.finishes, 1); assert.equal(state.reservations, 1); assert.equal(state.providerCalls, 2);
+test('completion failure does not undo an acknowledged reservation', async () => fixture(async state => {
+  const result = await admitGeneration(clientHash);
+  await assert.rejects(finishGeneration(result.request_id));
+  assert.equal(state.reservations, 1); assert.equal(state.finishes, 1); assert.equal(state.providerCalls, 0);
 }, { finishFailure: true }));
-test('preview cannot bootstrap an independent paid allowance', async () => fixture(async state => {
-  assert.equal((await request()).statusCode, 503); assert.equal(state.providerCalls, 0); assert.equal(state.queries.length, 0);
-}, { preview: true }));
 test('bootstrap failure is retryable later but never silently falls back to local generation', async () => {
   let calls = 0;
   const fakeSql = { query: query => query, transaction: async () => { calls++; if (calls === 1) throw Error('fixture'); return []; } };
@@ -117,8 +100,8 @@ test('cost policy identity matches exact production provider transport limits', 
   assert.equal(ADMISSION_POLICY.reservationMicroUsd, 1080000);
 });
 
-test('inconsistent credit metadata fails closed before provider transport', async () => {
+test('inconsistent retained credit metadata fails closed', async () => {
   for (const ledger of [{ remaining_micro_usd: 1 }, { allowance_micro_usd: 20000000 }, { reserved_micro_usd: 1, remaining_micro_usd: 9999999 }]) {
-    await fixture(async state => { assert.equal((await request()).statusCode, 503); assert.equal(state.providerCalls, 0); }, { ledger });
+    await fixture(async state => { await assert.rejects(admitGeneration(clientHash), /Shared generation controls unavailable/); assert.equal(state.providerCalls, 0); }, { ledger });
   }
 });
