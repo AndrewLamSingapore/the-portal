@@ -19,3 +19,58 @@ for (const receipt of [
 }
 await assert.rejects(emitToPrime(event,{baseUrl:'https://prime.example',token:'test',fetchImpl:async()=>({ok:false,status:503})}),/503/);
 console.log('Portfolio outbox contract: OK');
+
+const { deliverPortfolioOutbox, enqueuePortfolioEvent } = await import('../src/lib/portfolio-events.js');
+const { neonConfig } = await import('@neondatabase/serverless');
+const keys = ['DATABASE_URL', 'PRIME_BASE_URL', 'PRIME_SPINE_TOKEN'];
+const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+const oldFetch = neonConfig.fetchFunction;
+let stored = null;
+let queries = 0;
+const reply = rows => ({
+  ok: true,
+  json: async () => ({
+    fields: [{ name: 'event_id', dataTypeID: 25 }],
+    rows: rows.map(id => [id]),
+  }),
+});
+try {
+  const fixtureUrl = new URL('postgresql://fixture.invalid/portal');
+  fixtureUrl.username = 'fixture';
+  fixtureUrl.password = 'fixture';
+  process.env.DATABASE_URL = fixtureUrl.href;
+  process.env.PRIME_BASE_URL = 'https://retired.fixture.invalid';
+  delete process.env.PRIME_SPINE_TOKEN;
+  neonConfig.fetchFunction = async (_url, request) => {
+    queries++;
+    const { query, params } = JSON.parse(request.body);
+    if (/^\s*create\b/i.test(query)) return reply([]);
+    if (/^\s*insert\b/i.test(query)) {
+      assert.match(query, /on conflict\(event_id\) do nothing returning event_id/i);
+      if (stored) return reply([]);
+      stored = JSON.parse(params[1]);
+      return reply([params[0]]);
+    }
+    if (/^\s*select\b/i.test(query)) {
+      assert.match(query, /event_json=\$2::jsonb/i);
+      return reply(stored && stored.event_id === params[0] && JSON.stringify(stored) === JSON.stringify(JSON.parse(params[1])) ? [params[0]] : []);
+    }
+    throw new Error('Unexpected query');
+  };
+  assert.deepEqual(await deliverPortfolioOutbox({ fetchImpl: async () => assert.fail('Disabled direct sender made a request') }),
+    { processed: 0, delivered: 0, dead: 0, mode: 'pull_relay' });
+  assert.equal(queries, 0, 'Disabled sender must not touch the database or burn retries');
+  assert.equal((await enqueuePortfolioEvent(event)).queued, true);
+  assert.equal((await enqueuePortfolioEvent(event)).queued, true);
+  const conflict = await enqueuePortfolioEvent({ ...event, payload: { verdict: 'different' } });
+  assert.equal(conflict.queued, false);
+  assert.equal(conflict.conflict, true);
+  assert.deepEqual(stored, event);
+} finally {
+  neonConfig.fetchFunction = oldFetch;
+  for (const key of keys) {
+    if (saved[key] === undefined) delete process.env[key];
+    else process.env[key] = saved[key];
+  }
+}
+console.log('Disabled direct delivery and canonical outbox collision checks: PASS');
