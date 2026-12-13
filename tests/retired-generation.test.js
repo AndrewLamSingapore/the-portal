@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import handler from '../api/artifact.js';
 import legacy from '../api/artifact-v1.js';
 import { generateArtifact } from '../lib/artifact-generation.js';
-import { generateHypothesisPopulation } from '../lib/hypothesis-generation.js';
-import { facilitateRoomWithModel } from '../lib/room-facilitator.js';
 import { semanticScores, openAiEmbed } from '../lib/semantic-embeddings.js';
 import { runModelCycleOnce } from '../lib/living-model-run.js';
 import { buildLocalArtifact } from '../lib/local-artifact.js';
@@ -27,12 +26,15 @@ test('retired paid generation remains unavailable even with legacy credentials a
       assert.equal(res.headers['Cache-Control'],'no-store');
     }
     const method=response();await handler({method:'GET'},method);assert.equal(method.statusCode,405);
-    for (const fn of [generateArtifact, generateHypothesisPopulation, facilitateRoomWithModel, openAiEmbed]) await assert.rejects(fn({}),/retired/i);
+    for (const fn of [generateArtifact, openAiEmbed]) await assert.rejects(fn({}),/retired/i);
     assert.equal((await runModelCycleOnce()).status,'DISABLED');
     assert.equal((await semanticScores('question',[])).status.mode,'lexical_fallback');
     const draft=buildLocalArtifact('Could better records reduce waste?');
     assert.equal(draft.model_calls,0);assert.deepEqual(draft.sources,[]);
     assert.equal(calls,0);
+    for (const path of ['../lib/room-facilitator.js', '../lib/hypothesis-generation.js']) {
+      assert.equal(existsSync(new URL(path, import.meta.url)), false, `${path} must stay retired`);
+    }
   } finally {
     globalThis.fetch=original;
     for(const [k,v] of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v;}
