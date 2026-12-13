@@ -15,7 +15,7 @@ The Portal helps people turn an idea into structured questions, possible explana
 [Browse the complete portfolio](https://github.com/AndrewLamSingapore#selected-projects).
 
 
-[**Open The Portal ↗**](https://the-portal-ten.vercel.app/) · [**Discuss this project**](https://authority-engine-app.vercel.app/contact?source=portal) · [**Meet Andrew Lam**](https://authority-engine-app.vercel.app/about)
+[**Discuss this project**](https://authority-engine-app.vercel.app/contact?source=portal) · [**Meet Andrew Lam**](https://authority-engine-app.vercel.app/about)
 
 **From ideas to cumulative discovery.** THE PORTAL is an open evolutionary discovery intelligence prototype: explore an idea alone, develop a question in a collective discussion room, or inspect the living engine through its public Observatory. Sources, hypotheses, deterministic guidance and model output retain separate evidence labels.
 
