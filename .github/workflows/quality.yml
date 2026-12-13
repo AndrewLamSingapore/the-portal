@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - run: node --check inhabitants.js && node --check scripts/inhabitants-smoke.mjs
       - run: npm run verify
+      - name: Verify retained historical admission controls without provider calls
+        run: node --test tests/generation-admission.test.js
       - name: Verify shared admission on disposable PostgreSQL
         env:
           PORTAL_ADMISSION_TEST_CONTAINER: abex-portal-admission-ci
