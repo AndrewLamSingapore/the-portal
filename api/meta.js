@@ -6,7 +6,7 @@ import { db, findArtifacts, getArtifact, getExperimentResult, hasDatabase, listE
 import { acceptExperimentResult } from '../lib/experiment-result-service.js';
 import { attachExperimentResults } from '../lib/experiment-result.js';
 import { buildKnowledgeGraph } from '../lib/knowledge.js';
-import { expandGraphNeighborhood, hybridSearch } from '../src/lib/semantic-world-model.js';
+import { expandGraphNeighborhood, hybridSearch, LEXICAL_RETRIEVAL_STATUS } from '../src/lib/semantic-world-model.js';
 import { searchAdmission } from '../lib/search-controls.js';
 import { buildBriefing, normalizeSeed, validateFollowup, DiscoveryInputError } from '../lib/discovery-studio.js';
 import { listPublicRuns, latestCompletedRun, listCompletedRuns, runOneCycle, setEngineKilled } from '../lib/living-engine.js';
@@ -16,7 +16,6 @@ import { modelBudgetStatus } from '../lib/living-budget.js';
 import { ingestEvidence } from '../lib/living-evidence.js';
 import { submitContribution, listPublishedContributions, moderateContribution } from '../lib/public-contribution.js';
 import { createRoom, listRooms, getRoom, postMessage, hideMessage, getRoomMessage } from '../lib/discovery-rooms.js';
-import { semanticScores } from '../lib/semantic-embeddings.js';
 import { handleEvidenceLab } from '../lib/evidence-lab-endpoint.js';
 import { authenticate as primeAuthenticate, readReports as primeReadReports, resolvePrimeIdentity as primeResolveIdentity, sendJson as primeSendJson } from '../lib/prime-auth.js';
 import { REPORT_ID_PATTERN } from '../lib/prime-reports.js';
@@ -317,10 +316,9 @@ async function handleDiscover(req, res) {
   ]);
   const graph = attachExperimentResults(buildKnowledgeGraph(artifacts), results);
   const nodes = graph.nodes.map(node => ({ ...node, type: 'asset', provenance: Array.isArray(node.sources) ? node.sources : [] }));
-  const semantic = await semanticScores(query, nodes);
-  const ranked = hybridSearch(query, nodes, { limit: 12, semanticScorer: (_query, node) => semantic.scores.get(node.id) || 0 });
+  const ranked = hybridSearch(query, nodes, { limit: 12 });
   const expanded = expandGraphNeighborhood(ranked, graph, { limit: 24 });
-  const briefing = buildBriefing({ query, graph, semanticStatus: semantic.status, ranked, expanded, followup });
+  const briefing = buildBriefing({ query, graph, semanticStatus: LEXICAL_RETRIEVAL_STATUS, ranked, expanded, followup });
 
   if (req.body?.mode === 'ai') {
     briefing.stages.hypothesize.disclosure += ' External model discovery is retired; deterministic scaffolds retained.';
@@ -558,19 +556,9 @@ function loadBenchmarkDataset() {
 
 async function computeBenchmark() {
   const dataset = loadBenchmarkDataset();
-  const nodes = dataset.nodes.map(node => ({ ...node, type: 'asset', provenance: node.provenance || [] }));
-  let semanticScoresByQuery = null;
-  let semanticStatus = null;
-  if (process.env.PORTAL_BENCHMARK_SEMANTIC === '1' && hasDatabase()) {
-    semanticScoresByQuery = new Map();
-    for (const query of dataset.queries) {
-      const result = await semanticScores(query.query, nodes, { sql: db() });
-      semanticScoresByQuery.set(query.id, result.scores);
-      semanticStatus = result.status;
-    }
-  }
-  const retrieval = runRetrievalBenchmark({ nodes: dataset.nodes, queries: dataset.queries, semanticScoresByQuery });
-  if (semanticStatus) retrieval.semantic_status = semanticStatus;
+  const retrieval = runRetrievalBenchmark({ nodes: dataset.nodes, queries: dataset.queries });
+  // Retain the historical opt-in status field without attempting retired transport.
+  if (process.env.PORTAL_BENCHMARK_SEMANTIC === '1' && hasDatabase() && dataset.queries.length) retrieval.semantic_status = LEXICAL_RETRIEVAL_STATUS;
   const latest = await latestCompletedRun(db());
   const discovery = scoreDiscoveryQuality({
     population: latest?.result?.population || [],
