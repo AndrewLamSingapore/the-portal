@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import handler from '../api/artifact.js';
 import legacy from '../api/artifact-v1.js';
 import { generateArtifact } from '../lib/artifact-generation.js';
-import { semanticScores, openAiEmbed } from '../lib/semantic-embeddings.js';
 import { buildLocalArtifact } from '../lib/local-artifact.js';
 
 function response() {
@@ -25,12 +24,11 @@ test('retired paid generation remains unavailable even with legacy credentials a
       assert.equal(res.headers['Cache-Control'],'no-store');
     }
     const method=response();await handler({method:'GET'},method);assert.equal(method.statusCode,405);
-    for (const fn of [generateArtifact, openAiEmbed]) await assert.rejects(fn({}),/retired/i);
-    assert.equal((await semanticScores('question',[])).status.mode,'lexical_fallback');
+    await assert.rejects(generateArtifact({}),/retired/i);
     const draft=buildLocalArtifact('Could better records reduce waste?');
     assert.equal(draft.model_calls,0);assert.deepEqual(draft.sources,[]);
     assert.equal(calls,0);
-    for (const path of ['../lib/room-facilitator.js', '../lib/hypothesis-generation.js', '../lib/living-model-run.js']) {
+    for (const path of ['../lib/room-facilitator.js', '../lib/hypothesis-generation.js', '../lib/living-model-run.js', '../lib/semantic-embeddings.js']) {
       assert.equal(existsSync(new URL(path, import.meta.url)), false, `${path} must stay retired`);
     }
   } finally {

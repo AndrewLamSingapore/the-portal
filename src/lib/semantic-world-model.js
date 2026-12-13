@@ -1,6 +1,7 @@
 const TOKEN_RE = /[a-z0-9][a-z0-9_-]{2,}/g;
 export const MIN_RELEVANCE_SCORE = 0.12;
 export const SEMANTIC_FLOOR = 0.3;
+export const LEXICAL_RETRIEVAL_STATUS = Object.freeze({mode:'lexical_fallback',degraded:true,reason:'External embeddings retired; local lexical ranking is active',model:null});
 
 export const ENTITY_TYPES = new Set(['person','project','objective','decision','experiment','evidence','claim','source','observation','hypothesis','asset','repository','capability','failure','lesson']);
 export const EDGE_TYPES = new Set(['supports','contradicts','depends_on','derived_from','tested_by','owned_by','supersedes','failed_because','related_to','generated','validated_by']);
