@@ -35,7 +35,10 @@ const reply = rows => ({
   }),
 });
 try {
-  process.env.DATABASE_URL = 'postgresql://fixture:fixture@fixture.invalid/portal';
+  const fixtureUrl = new URL('postgresql://fixture.invalid/portal');
+  fixtureUrl.username = 'fixture';
+  fixtureUrl.password = 'fixture';
+  process.env.DATABASE_URL = fixtureUrl.href;
   process.env.PRIME_BASE_URL = 'https://retired.fixture.invalid';
   delete process.env.PRIME_SPINE_TOKEN;
   neonConfig.fetchFunction = async (_url, request) => {
