@@ -1,3 +1,4 @@
+import { relayPrincipal } from '../src/lib/relay-auth.js';
 import { db, findArtifacts, hasDatabase } from '../lib/db.js';
 import { handlePortalSpine } from '../lib/spine-endpoint.js';
 import { handlePortfolioRelay } from '../src/lib/portfolio-relay-endpoint.js';
@@ -82,7 +83,7 @@ export default async function handler(req, res) {
   const database = hasDatabase();
   const generation = false;
   const revision = process.env.VERCEL_GIT_COMMIT_SHA || null;
-  const relayConfigured = Boolean(process.env.PORTFOLIO_RELAY_TOKEN);
+  const relayConfigured = relayPrincipal(undefined).configured;
   if (!database) return res.status(503).json({ ok: false, database: false, archive: false, generation_configured: generation, local_conceptual_generation: true, portfolio_relay: false, schema_version: null, product_version: PRODUCT_VERSION, revision });
   try {
     const sql = db();
