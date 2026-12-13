@@ -1,4 +1,6 @@
-# Public artifact generation admission
+# Public artifact generation admission (historical)
+
+**Retired:** public paid artifact generation now returns HTTP 410; the replacement is a local conceptual artifact with no model calls. The historical policy, schema and ledger are retained for audit and recovery, not activation. Current verification: `node --test tests/retired-generation.test.js tests/local-artifact.test.js tests/generation-admission.test.js` and `npm run verify`. The PostgreSQL qualification remains available for disposable fixtures. The old transport tests and provider request implementation are preserved in [the pre-cleanup source revision](https://github.com/AndrewLamSingapore/the-portal/tree/fdfce1209506dac6a89e7b45bc1b9013dcd14535). The sections below describe the historical mechanism only; do not execute the former activation procedure.
 
 Policy: `portal-artifact-generation-v1`. The owner approved **US$10 total** for public artifact generation on 21 October 2026. This is a permanent conservative reservation allowance in Portal's own production database, shared across instances. It is not an account-wide invoice cap.
 
@@ -27,7 +29,7 @@ Response-only headers report acknowledged policy, allowance, cumulative reserved
 
 ## Qualification and activation
 
-Run `node --test tests/generation-admission.test.js tests/generation-bounds.test.js`, then standard `npm run verify`. The PostgreSQL runner requires an explicitly named, labeled, network-none task-owned container; it rejects other targets. CI creates/removes only its disposable fixture. It tests concurrent bootstrap / 20-way admission, permanent unknown holds, invalid identities, role denial, exact rate branches, 9-request exhaustion, PostgreSQL restart and isolated logical backup/restore. Synthetic rate fixtures deliberately isolate thresholds otherwise dominated by lifetime credit. No provider calls occur in these tests.
+Historical qualification used the former transport tests. Current verification is listed above. The PostgreSQL runner requires an explicitly named, labeled, network-none task-owned container; it rejects other targets. CI creates/removes only its disposable fixture. It tests concurrent bootstrap / 20-way admission, permanent unknown holds, invalid identities, role denial, exact rate branches, 9-request exhaustion, PostgreSQL restart and isolated logical backup/restore. Synthetic rate fixtures deliberately isolate thresholds otherwise dominated by lifetime credit. No provider calls occur in these tests.
 
 A candidate/CI pass is not production activation. After exact production revision READY, an authorized bounded root-owned ordinary request must show acknowledged ledger headers and durable artifact readback. No diagnostic backdoor or arbitrary SQL endpoint is provided.
 
