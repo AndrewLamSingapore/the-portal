@@ -32,7 +32,7 @@ export async function handlePortfolioRelay(req, res) {
       assertContract('portfolio-event-v1', body.event);
       const result = await enqueuePortfolioEvent(body.event);
       console.log(JSON.stringify({ level: 'info', message: 'portfolio_relay_publish', route: '/api/portfolio-relay', event_id: body.event.event_id, queued: result.queued, duration_ms: Date.now() - started }));
-      return res.status(result.queued ? 202 : 503).json({ ok: result.queued, ...result });
+      return res.status(result.queued ? 202 : result.conflict ? 409 : 503).json({ ok: result.queued, ...result });
     }
     if (body.action === 'status') {
       const result = await portfolioOutboxStatus();
