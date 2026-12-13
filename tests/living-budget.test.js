@@ -139,3 +139,26 @@ test('successful settlement reconciles reservation down to actual usage', async 
   if (previousIn === undefined) delete process.env.PORTAL_MODEL_INPUT_PRICE_MICRO_USD_PER_1K; else process.env.PORTAL_MODEL_INPUT_PRICE_MICRO_USD_PER_1K = previousIn;
   if (previousOut === undefined) delete process.env.PORTAL_MODEL_OUTPUT_PRICE_MICRO_USD_PER_1K; else process.env.PORTAL_MODEL_OUTPUT_PRICE_MICRO_USD_PER_1K = previousOut;
 });
+
+
+test('retired public budget status never creates or mutates schema and ignores legacy activation', async () => {
+  const previous = process.env.PORTAL_LIVING_MODEL_ENABLED;
+  process.env.PORTAL_LIVING_MODEL_ENABLED = '1';
+  const queries = [];
+  try {
+    const status = await modelBudgetStatus(async strings => {
+      const query = strings.join('?').trim();
+      queries.push(query);
+      assert.match(query, /^select /i);
+      return [];
+    });
+    assert.deepEqual(status, { enabled: false, available: false });
+    assert.equal(queries.length, 1);
+    assert.deepEqual(await modelBudgetStatus(null), { enabled: false, available: false });
+    assert.deepEqual(await modelBudgetStatus(async () => { throw Object.assign(new Error('missing historical table'), { code: '42P01' }); }), { enabled: false, available: false });
+    await assert.rejects(modelBudgetStatus(async () => { throw new Error('database unavailable'); }), /database unavailable/);
+  } finally {
+    if (previous === undefined) delete process.env.PORTAL_LIVING_MODEL_ENABLED;
+    else process.env.PORTAL_LIVING_MODEL_ENABLED = previous;
+  }
+});
