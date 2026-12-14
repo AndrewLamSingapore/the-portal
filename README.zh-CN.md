@@ -2,6 +2,8 @@
 
 # The Portal
 
+**让想法成为问题，让问题成为实验。**
+
 > English: [README.md](README.md)
 
 ## 初次访问

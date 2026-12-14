@@ -490,8 +490,16 @@ function renderLenses() {
   });
 }
 
-function readResults() { try { return JSON.parse(localStorage.getItem('portal-experiment-results-v5') || '{}') || {}; } catch { return {}; } }
+const PRIVATE_OUTCOMES = new Set(['SUPPORTED', 'CHALLENGED', 'INCONCLUSIVE']);
+function readResults() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('portal-experiment-results-v5') || '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return Object.create(null);
+    return Object.assign(Object.create(null), Object.fromEntries(Object.entries(raw).filter(([, value]) => PRIVATE_OUTCOMES.has(value))));
+  } catch { return Object.create(null); }
+}
 function recordResult(id, outcome) {
+  if (!PRIVATE_OUTCOMES.has(outcome)) return;
   try { localStorage.setItem('portal-experiment-results-v5', JSON.stringify({ ...readResults(), [id]: outcome })); renderExperiments(); if (state.activeId === id) el('detail').innerHTML = detailMarkup(artifactById(id)); drawGraph(); } catch {}
 }
 function experimentMarkup(item) {
@@ -572,7 +580,7 @@ function drawGraph() {
   const centerX = width / 2;
   const centerY = height / 2;
   const radius = Math.max(80, Math.min(width, height) * (width < 520 ? .3 : .34));
-  const positions = {};
+  const positions = Object.create(null);
   nodes.forEach((node, index) => {
     const angle = (Math.PI * 2 * index / nodes.length) - Math.PI / 2;
     const ring = index % 3 === 0 ? .62 : 1;
