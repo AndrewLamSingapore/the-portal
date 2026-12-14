@@ -24,7 +24,7 @@ const server = http.createServer(async (req,res) => {
   if (req.url === '/api/evidence-lab' && req.method === 'POST') {
     let raw=''; for await (const chunk of req) raw+=chunk;
     const originalFetch=global.fetch;
-    global.fetch=async(_url,options)=>{const {method}=JSON.parse(options.body);return {ok:true,status:200,text:async()=>JSON.stringify({jsonrpc:'2.0',id:1,result:fixture[method]})};};
+    global.fetch=async(_url,options)=>{const {method}=JSON.parse(options.body);return new Response(JSON.stringify({jsonrpc:'2.0',id:1,result:fixture[method]}));};
     try { await handler({method:'POST',headers:req.headers,socket:req.socket,body:JSON.parse(raw)},bridgeResponse(res)); }
     finally { global.fetch=originalFetch; }
     return;
