@@ -2,6 +2,8 @@
 
 # The Portal
 
+**Turn ideas into questions. Turn questions into experiments.**
+
 > 简体中文：[README.zh-CN.md](README.zh-CN.md)
 
 ## First-time visitor
