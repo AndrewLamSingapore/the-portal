@@ -21,7 +21,7 @@ const server = createServer((request, response) => {
   if (!filename.startsWith(`${root}${path.sep}`) || !fs.existsSync(filename) || !fs.statSync(filename).isFile()) {
     response.writeHead(404); response.end(); return;
   }
-  const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' }[path.extname(filename)] || 'application/octet-stream';
+  const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' }[path.extname(filename)] || 'application/octet-stream';
   response.writeHead(200, { ...headersFor(pathname), 'Content-Type': type });
   response.end(fs.readFileSync(filename));
 });
@@ -57,7 +57,7 @@ try {
         return {
           title: document.title, robots: document.querySelector('meta[name="robots"]').content,
           visibleStates: [...document.querySelectorAll('[data-state]')].filter(node => !node.hidden).map(node => node.dataset.state),
-          logo: { width: logo.naturalWidth, height: logo.naturalHeight, objectFit: style.objectFit, borderRadius: style.borderRadius, filter: style.filter },
+          logo: { loaded: logo.complete && logo.naturalWidth > 0 && logo.naturalHeight > 0, width: logo.getBoundingClientRect().width, height: logo.getBoundingClientRect().height, objectFit: style.objectFit, borderRadius: style.borderRadius, filter: style.filter },
           storageEntries: localStorage.length, overflow: document.documentElement.scrollWidth > window.innerWidth,
           bodyText: document.body.innerText, favicon: document.querySelector('link[rel="icon"]').getAttribute('href'),
         };
@@ -65,11 +65,11 @@ try {
       assert.match(observed.title, /ORQEVIA · 奥启维亚/);
       assert.equal(observed.robots, 'noindex, nofollow');
       assert.deepEqual(observed.visibleStates, ['anonymous']);
-      assert.deepEqual(observed.logo, { width: 192, height: 192, objectFit: 'contain', borderRadius: '0px', filter: 'none' });
+      assert.deepEqual(observed.logo, { loaded: true, width: 96, height: 96, objectFit: 'contain', borderRadius: '0px', filter: 'none' });
       assert.equal(observed.storageEntries, 0);
       assert.equal(observed.overflow, false);
       assert.doesNotMatch(observed.bodyText, /PRIME/);
-      assert.match(observed.favicon, /orqevia-official-v1-favicon-32\.png$/);
+      assert.equal(observed.favicon, '/assets/brands/orqevia/orqevia.svg');
       const iconStatus = await page.evaluate(async () => {
         const icons = [...document.querySelectorAll('link[rel="icon"]')];
         return Promise.all(icons.map(async icon => {
@@ -77,7 +77,7 @@ try {
           return { status: response.status, contentType: response.headers.get('content-type') };
         }));
       });
-      assert.deepEqual(iconStatus, [{ status: 200, contentType: 'image/png' }, { status: 200, contentType: 'image/png' }]);
+      assert.deepEqual(iconStatus, [{ status: 200, contentType: 'image/svg+xml' }]);
       assert.deepEqual(errors, []);
       if (output) await page.screenshot({ path: path.join(output, `${pageName}-${label}.png`), fullPage: true });
       rows.push({ page: pageName, viewport: label, status: 'PASS', observed, iconStatus, pageErrors: errors });
