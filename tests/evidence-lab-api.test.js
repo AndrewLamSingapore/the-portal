@@ -16,7 +16,8 @@ test('API performs the bounded RPC-to-report journey without exposing a configur
   global.fetch = async (_url, options) => {
     const { method } = JSON.parse(options.body);
     const result = ({ eth_chainId:'0xaa36a7', eth_getTransactionByHash:tx, eth_getTransactionReceipt:receipt, eth_getBlockByHash:{number:'0x10',hash:blockHash,timestamp:'0x5'}, eth_getBlockByNumber:{number:'0x20',hash:`0x${'3'.repeat(64)}`} })[method];
-    return { ok:true, status:200, text:async()=>JSON.stringify({jsonrpc:'2.0',id:1,result}) };
+    assert.equal(options.redirect, 'error');
+    return new Response(JSON.stringify({jsonrpc:'2.0',id:1,result}));
   };
   try {
     const req = { method:'POST', headers:{'x-forwarded-for':'api-test-success'}, body:{ transaction_hash:txHash, expectations:{ sender:tx.from, execution_status:'SUCCESS', max_fee_per_gas_wei:'100' } } };
@@ -39,4 +40,42 @@ test('API fails closed when the RPC source fails', async () => {
 test('API rejects non-POST methods and invalid declarations', async () => {
   const get=response(); await handler({method:'GET',headers:{}},get); assert.equal(get.statusCode,405);
   const bad=response(); await handler({method:'POST',headers:{'x-forwarded-for':'api-test-invalid'},body:{transaction_hash:'bad',expectations:{nonce:'1'}}},bad); assert.equal(bad.statusCode,400);
+});
+
+test('API cancels oversized RPC streams before issuing a report', async () => {
+  const original = global.fetch;
+  const originalError = console.error;
+  let cancelled = false;
+  let requests = 0;
+  global.fetch = async () => {
+    requests++;
+    return new Response(new ReadableStream({
+      pull(controller) { controller.enqueue(new Uint8Array(600_000)); },
+      cancel() { cancelled = true; }
+    }));
+  };
+  console.error = () => {};
+  try {
+    const res = response();
+    await handler({method:'POST',headers:{'x-forwarded-for':'api-test-stream'},body:{transaction_hash:txHash,expectations:{nonce:'1'}}},res);
+    assert.equal(res.statusCode,503);
+    assert.match(res.body.error,/No verification result/);
+    assert.equal(cancelled,true);
+    assert.equal(requests,1);
+  } finally { global.fetch=original; console.error=originalError; }
+});
+
+test('API retains the per-client request bound and expires old windows', async () => {
+  const originalNow = Date.now;
+  const now = originalNow();
+  Date.now = () => now;
+  const req = {method:'POST',headers:{'x-forwarded-for':'api-test-rate'},body:{transaction_hash:'bad',expectations:{nonce:'1'}}};
+  try {
+    for (let i=0;i<10;i++) {
+      const res=response(); await handler(req,res); assert.equal(res.statusCode,400);
+    }
+    const limited=response(); await handler(req,limited); assert.equal(limited.statusCode,429);
+    Date.now=()=>now+60_001;
+    const expired=response(); await handler(req,expired); assert.equal(expired.statusCode,400);
+  } finally { Date.now=originalNow; }
 });
