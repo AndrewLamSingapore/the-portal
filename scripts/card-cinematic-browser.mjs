@@ -350,6 +350,38 @@ try {
       assert.ok(await demo.evaluate(n=>n.scrollWidth<=n.clientWidth+2));
     } finally {await context.close();}
   }
+  {
+    const {context,page}=await freshPage({width:1440,height:850});
+    try {
+      await page.goto(base+'/', {waitUntil:'domcontentloaded'});
+      await page.waitForSelector('#grid .card', {timeout:6000});
+      await check('local experiment outcomes accept only the three supported values', async () => {
+        const observed = await page.evaluate(() => {
+          const key = 'portal-experiment-results-v5';
+          const payload = { good: 'SUPPORTED', bad: '<b data-untrusted-fixture>not markup</b>', number: 123 };
+          localStorage.setItem(key, JSON.stringify(payload));
+          try {
+            const values = readResults();
+            recordResult('another', 'not-an-outcome');
+            return { good: values.good, bad: Object.hasOwn(values, 'bad'), number: Object.hasOwn(values, 'number'), inherited: Object.hasOwn(values, 'toString'), changed: JSON.parse(localStorage.getItem(key)).another !== undefined };
+          } finally { localStorage.removeItem(key); }
+        });
+        assert.deepEqual(observed, {good:'SUPPORTED',bad:false,number:false,inherited:false,changed:false});
+      });
+      await page.route('**/api/living', route => route.fulfill({json:{
+        result:{}, cognition:{}, decisive_experiment:{verdict:{}},
+        generations:[{generation:'<b data-untrusted-fixture>generation</b>',fossil_count:'<b data-untrusted-fixture>fossils</b>'}],
+      }}));
+      await page.goto(base+'/living.html', {waitUntil:'domcontentloaded'});
+      await check('living counters render API input as text, not HTML', async () => {
+        await page.locator('#generations .gen').waitFor({timeout:6000});
+        const rendered = page.locator('#generations');
+        assert.equal(await rendered.locator('[data-untrusted-fixture]').count(),0);
+        assert.match(await rendered.textContent(),/<b data-untrusted-fixture>generation<\/b>/);
+        assert.match(await rendered.textContent(),/<b data-untrusted-fixture>fossils<\/b>/);
+      });
+    } finally { await context.close(); }
+  }
   await check('navigation makes only local GET requests', () => {
     assert.deepEqual(blockedRequests, []);
     assert.ok(requests.some(request => request.pathname === '/api/archive'));
