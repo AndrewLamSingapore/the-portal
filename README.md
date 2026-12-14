@@ -63,37 +63,15 @@ Authority Engine's [browser audit pipeline](https://github.com/AndrewLamSingapor
 
 ## Connected work
 
-[**Explore ORQEVIA**](https://authority-engine-app.vercel.app/orqevia) · [**Meet Andrew**](https://authority-engine-app.vercel.app/about) · [**Start a conversation**](https://authority-engine-app.vercel.app/contact?source=portal&intent=collaboration)
-
-ORQEVIA’s public walkthrough connects this project to Andrew’s wider work. Public navigation and enquiries do not merge accounts, data or runtime authority. Each product owns its source and domain records. Current operation requires its own deployment and runtime evidence; this README describes source capabilities.
+[ORQEVIA walkthrough](https://authority-engine-app.vercel.app/orqevia) · [About Andrew](https://authority-engine-app.vercel.app/about) · [Collaboration enquiries](https://authority-engine-app.vercel.app/contact?source=portal&intent=collaboration). These links do not share accounts, data or runtime authority.
 
 ## An explorable model of how encounters become connections, experiments and new ways of seeing.
 
-The Portal is an AI-assisted discovery and knowledge-graph experiment. It is not a website *about* Andrew Lam and it is not a conventional feed. Its long-term direction is to model a living process:
-
-> **ENCOUNTER → CONNECT → EXPERIMENT → EVOLVE ↻**
-
-A book, exhibition, technology, place, historical artifact, operating observation or strange idea can enter as a node. The useful question is not merely *what is this?* but:
-
-> **What does this connect to, what might that connection mean, and what becomes worth testing because of it?**
-
-**Evidence level: E2 — working software prototype.** The broader living-graph direction described here is an evolving product thesis, not a claim of completed capability.
+**Evidence level: E2 — working software prototype.** The intended living knowledge graph is not a completed capability. The experiment below describes the intended workflow.
 
 ## The experiment
 
-Most discovery systems optimise for what is popular now. The Portal asks a different set of questions:
-
-> **What becomes visible when discovery is organised around conceptual ancestry instead of engagement?**
->
-> **Can apparently unrelated encounters reveal useful relationships when they are structured as a graph?**
->
-> **Can those relationships generate better questions and experiments?**
-
-The Portal is deliberately **not a feed**. No popularity ranking, trending page, engagement optimisation or behavioural recommendation profile is required.
-
-Each discovery becomes a structured artifact with provenance, concepts, an outcome and an unresolved question. Over time, artifacts can become nodes in a larger graph connecting encounters, ideas, projects, technologies and experiments.
-
-The Portal is **not a historical authority**: AI-generated curation is a discovery surface, and factual historical claims require independent source verification.
+Discoveries become structured artifacts with provenance, concepts, an outcome and an unresolved question. The graph connects encounters, ideas and experiments without popularity ranking or behavioural recommendation profiles. AI-generated historical claims require independent source verification.
 
 ## The Discovery Studio
 
@@ -306,10 +284,6 @@ Copy `.env.example` for the runtime-variable contract. The Vercel project requir
 Git integration deploys pushes to `main` automatically. The production smoke workflow verifies the exact deployed Git revision, live browser assets, health/readiness, archive, graph, serendipity and historical V2 surface without spending a generation call.
 
 The production Living Observatory is available at `/living`. Its deterministic evolutionary and evidence-probe flows cannot actuate external systems, write production organism state, alter source code or mutate deployments. The model-originated clean-room trial remains an explicitly invoked preview-only experiment.
-
----
-
-### The Portal is not a record of what has been done. It is a living map of how encounters become connections, connections become experiments, and experiments create new ways of seeing the world.
 
 
 ## Capability status
