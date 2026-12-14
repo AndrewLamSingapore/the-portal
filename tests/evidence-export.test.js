@@ -63,3 +63,24 @@ test('rejects unsupported or conflicting digest metadata in Node and browser', a
     assert.equal((await verifyBrowser(invalid)).valid, false);
   }
 });
+
+test('exported provenance is detached from mutable source data in Node and browser', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const { webcrypto } = await import('node:crypto');
+  const browser = { window: {}, crypto: webcrypto, TextEncoder };
+  runInNewContext(fs.readFileSync(new URL('../evidence-export.js', import.meta.url), 'utf8'), browser);
+  for (const [build, verify] of [
+    [buildArtifactSnapshot, verifyDocumentDigest],
+    [browser.window.PortalEvidenceExport.buildArtifactSnapshot, browser.window.PortalEvidenceExport.verifyDocumentDigest]
+  ]) {
+    const source = { ...artifact, provenance: { sources: ['original'] } };
+    const pending = build(source, '2026-09-17T00:00:00.000Z');
+    source.provenance.sources.push('changed');
+    const snapshot = await pending;
+    assert.equal(JSON.stringify(snapshot.provenance), '{"sources":["original"]}');
+    assert.equal(JSON.stringify(snapshot.artifact.provenance), '{"sources":["original"]}');
+    assert.equal((await verify(snapshot)).valid, true);
+    const array = Object.assign([], { id: 'invalid-artifact' });
+    await assert.rejects(async () => build(array), /artifact/i);
+  }
+});
