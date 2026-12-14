@@ -41,7 +41,14 @@
 
   async function verifyDocumentDigest(document) {
     if (!document || typeof document !== 'object' || Array.isArray(document)) return { valid: false, reason: 'Document must be a JSON object.' };
-    const expected = document.digest && document.digest.value;
+    const metadata = document.digest;
+    if (metadata?.algorithm !== 'SHA-256' ||
+        (metadata.canonical_encoding ?? metadata.encoding) !== 'portal-canonical-json-v1' ||
+        (metadata.canonical_encoding !== undefined && metadata.canonical_encoding !== 'portal-canonical-json-v1') ||
+        (metadata.encoding !== undefined && metadata.encoding !== 'portal-canonical-json-v1')) {
+      return { valid: false, reason: 'Unsupported digest algorithm or canonical encoding.' };
+    }
+    const expected = metadata.value;
     if (!/^[a-f0-9]{64}$/.test(String(expected || ''))) return { valid: false, reason: 'A valid SHA-256 digest is missing.' };
     const payload = Object.fromEntries(Object.entries(document).filter(([key]) => key !== 'digest'));
     const calculated = await sha256(canonicalJson(payload));
