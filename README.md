@@ -31,12 +31,6 @@ The operating loop is **Encounter → Connect → Experiment → Evolve**. Room 
 
 The local discovery and conceptual JSON export replace the former paid artifact entry. External hypothesis generation, model-originated cycles, room model facilitation and remote embeddings are retired in this candidate. Existing deterministic engine, lexical ranking and room facilitation remain active. Historical records, credit ledgers, evidence and source history are retained. Local conceptual drafts are not shared historical artifacts. No production change or comparable generative-model quality is claimed.
 
-## Public verification pathway
-
-[Portfolio public Trust Centre](https://authority-engine-app.vercel.app/about#trust) · [Dated public browser audit history](https://github.com/AndrewLamSingapore/authority-engine/actions/workflows/live-public-browser-evidence.yml) · [Ecosystem evidence profile](https://github.com/AndrewLamSingapore).
-
-Authority Engine's [browser audit pipeline](https://github.com/AndrewLamSingapore/authority-engine/pull/181) checks its own public surface. This project's current deployment and CI require separate verification.
-
 ## How it works — public engine and evidence
 
 **Evidence-aware discovery prototype — guided exploration, consent-based discussion, retrieval, competing hypotheses and public Observatory.**
