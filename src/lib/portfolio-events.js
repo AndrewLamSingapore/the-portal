@@ -39,15 +39,25 @@ export async function claimPortfolioEvents({ limit = 20, visibilitySeconds = 120
   const sql = await database();
   if (!sql) return { events: [], reason: 'DATABASE_URL not configured' };
   await ensurePortfolioOutbox();
-  const capped = Math.max(1, Math.min(Number(limit) || 20, 100));
-  const lease = Math.max(30, Math.min(Number(visibilitySeconds) || 120, 900));
-  const nextAttempt = new Date(Date.now() + lease * 1000).toISOString();
-  const rows = await sql`with candidates as (
+  const capped = Math.max(1, Math.min(Math.trunc(Number(limit) || 20), 100));
+  const lease = Math.max(30, Math.min(Math.trunc(Number(visibilitySeconds) || 120), 900));
+  // Preserve the last active lease: exhaust only due attempts. Both
+  // selections lock disjoint rows, and each is bounded by the batch size.
+  const rows = await sql`with exhausted as (
     select event_id from portfolio_event_outbox
-    where status in ('PENDING','RETRY') and next_attempt_at<=now()
-    order by created_at for update skip locked limit ${capped}
+    where status in ('PENDING','RETRY') and attempts>=8 and next_attempt_at<=now()
+    order by next_attempt_at,event_id for update skip locked limit ${capped}
+  ), retired as (
+    update portfolio_event_outbox as outbox
+    set status='DEAD',last_error='delivery_attempts_exhausted',updated_at=now()
+    from exhausted where outbox.event_id=exhausted.event_id
+    returning outbox.event_id
+  ), candidates as (
+    select event_id from portfolio_event_outbox
+    where status in ('PENDING','RETRY') and attempts<8 and next_attempt_at<=now()
+    order by created_at,event_id for update skip locked limit ${capped}
   ) update portfolio_event_outbox as outbox
-    set status='RETRY',attempts=outbox.attempts+1,next_attempt_at=${nextAttempt},updated_at=now()
+    set status='RETRY',attempts=outbox.attempts+1,next_attempt_at=now()+${lease}::integer*interval '1 second',updated_at=now()
     from candidates where outbox.event_id=candidates.event_id
     returning outbox.event_json,outbox.attempts`;
   return { events: rows.map(row => row.event_json), lease_seconds: lease };
