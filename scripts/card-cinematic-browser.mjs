@@ -245,6 +245,8 @@ try {
         const drawer = page.locator('#drawer');
         const close = page.locator('#closeDrawer');
         await node.waitFor({ state: 'visible', timeout: 6000 });
+        const target = await node.boundingBox();
+        assert.ok(target && target.width >= 44 && target.height >= 44, 'graph node must expose a 44px square hit target');
         for (const mode of ['click', 'escape']) {
           const id = await node.getAttribute('data-node');
           await node.click({ timeout: 6000 });

@@ -128,3 +128,9 @@ html body.public-refresh{background:#000000;color:#FFFFFF;font-size:1.0625rem;li
   .public-header{column-gap:8px;padding-inline:16px;}
   .public-links{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+/* Stable, centred graph hit targets; the visual node remains compact. */
+.portal-home .graph .node{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;animation:none;box-shadow:none;}
+.portal-home .graph .node::before{content:"";position:absolute;left:13px;top:13px;width:18px;height:18px;box-sizing:border-box;border:1px solid currentColor;border-radius:50%;background:var(--surface);pointer-events:none;}
+.portal-home .graph .node:is(:hover,:focus-visible,.active)::before{background:var(--ember);border-color:var(--paper);}
+.portal-home .graph .node span{left:35px;top:12px;pointer-events:none;}
