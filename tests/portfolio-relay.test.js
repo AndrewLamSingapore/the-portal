@@ -67,3 +67,57 @@ try {
   }
 }
 console.log('Scoped relay principal and endpoint isolation: PASS');
+
+// No configured storage must not look like successful delivery or an empty queue.
+const storageKeys = [...Object.keys(env), 'DATABASE_URL', 'PRIME_TRUST_ABEX_RELAY_TOKEN'];
+const storageSaved = Object.fromEntries(storageKeys.map(key => [key, process.env[key]]));
+try {
+  Object.assign(process.env, env);
+  delete process.env.DATABASE_URL;
+  delete process.env.PRIME_TRUST_ABEX_RELAY_TOKEN;
+  for (const [method, body] of [['GET', {}], ['POST', { action: 'ack', event_ids: ['fixture-id'] }]]) {
+    const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(value) { this.body = value; return this; } };
+    await handlePortfolioRelay({ method, headers: { authorization: 'Bearer ' + consumer }, body }, res);
+    assert.equal(res.code, 503);
+    assert.deepEqual(res.body, { ok: false, error: 'relay_storage_unavailable' });
+  }
+  delete process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS;
+  delete process.env.PORTFOLIO_RELAY_CONSUMER_TOKEN;
+  await denied('POST', shared, { action: 'redrive' }, 503);
+} finally {
+  for (const [key, value] of Object.entries(storageSaved)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+// Exercise the actual acknowledgment query with a synthetic transport.
+const { neonConfig } = await import('@neondatabase/serverless');
+const { acknowledgePortfolioEvents } = await import('../src/lib/portfolio-events.js');
+const priorDb = process.env.DATABASE_URL;
+const priorFetch = neonConfig.fetchFunction;
+const fixtures = new Map([['pending', { status: 'PENDING', attempts: 0 }], ['dead', { status: 'DEAD', attempts: 8 }], ['redriven', { status: 'RETRY', attempts: 0 }], ['claimed', { status: 'RETRY', attempts: 1 }]]);
+try {
+  process.env.DATABASE_URL = 'postgresql://fixture:fixture@fixture.invalid/portal';
+  neonConfig.fetchFunction = async (_url, request) => {
+    const { query, params } = JSON.parse(request.body);
+    let rows = [];
+    if (!/^\\s*create\\b/i.test(query)) {
+      assert.match(query, /status='RETRY' and attempts>0 returning event_id/);
+      const row = fixtures.get(params[0]);
+      if (row?.status === 'RETRY' && row.attempts > 0) { row.status = 'DELIVERED'; rows = [[params[0]]]; }
+    }
+    return { ok: true, json: async () => ({ fields: [{ name: 'event_id', dataTypeID: 25 }], rows }) };
+  };
+  assert.deepEqual(await acknowledgePortfolioEvents([...fixtures.keys()]), { acknowledged: 1 });
+  assert.equal(fixtures.get('pending').status, 'PENDING');
+  assert.equal(fixtures.get('dead').status, 'DEAD');
+  assert.equal(fixtures.get('redriven').status, 'RETRY');
+  assert.equal(fixtures.get('claimed').status, 'DELIVERED');
+  assert.deepEqual(await acknowledgePortfolioEvents(['claimed']), { acknowledged: 0 });
+} finally {
+  neonConfig.fetchFunction = priorFetch;
+  if (priorDb === undefined) delete process.env.DATABASE_URL;
+  else process.env.DATABASE_URL = priorDb;
+}
+console.log('Relay storage availability and acknowledgment state guards: PASS');
