@@ -41,7 +41,14 @@ export async function handlePortfolioRelay(req, res) {
       return res.status(200).json({ ok: true, ...result });
     }
     if (body.action === 'redrive') {
-      const result = await redrivePortfolioEvents({ eventIds: Array.isArray(body.event_ids) ? body.event_ids : [], limit: body.limit });
+      // Only an omitted selector requests bounded bulk recovery. Malformed or
+      // empty explicit targets must never silently broaden the mutation.
+      if (Object.hasOwn(body, 'event_ids') &&
+          (!Array.isArray(body.event_ids) || body.event_ids.length === 0 || body.event_ids.length > 100 ||
+           body.event_ids.some(id => typeof id !== 'string' || !id.trim() || id !== id.trim()))) {
+        return res.status(422).json({ error: 'invalid_event_ids' });
+      }
+      const result = await redrivePortfolioEvents({ eventIds: body.event_ids ?? [], limit: body.limit });
       if (result.reason) return res.status(503).json({ ok: false, error: 'relay_storage_unavailable' });
       console.log(JSON.stringify({ level: 'info', message: 'portfolio_relay_redrive', route: '/api/portfolio-relay', count: result.redriven, duration_ms: Date.now() - started }));
       return res.status(200).json({ ok: true, ...result });
