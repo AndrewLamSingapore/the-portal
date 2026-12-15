@@ -18,6 +18,11 @@ for (const receipt of [
   assert.equal(attempt.delivered,false);
 }
 await assert.rejects(emitToPrime(event,{baseUrl:'https://prime.example',token:'test',fetchImpl:async()=>({ok:false,status:503})}),/503/);
+assert.equal(request.options.redirect, 'error');
+assert.ok(request.options.signal instanceof AbortSignal);
+for (const baseUrl of ['http://prime.example', 'ftp://prime.example', 'https://user:password@prime.example', 'https://prime.example?query=1', 'https://prime.example#fragment']) {
+  await assert.rejects(emitToPrime(event, { baseUrl, token: 'test', fetchImpl: async () => assert.fail('Unsafe URL must not reach transport') }), /Invalid direct portfolio delivery endpoint/);
+}
 console.log('Portfolio outbox contract: OK');
 
 const { deliverPortfolioOutbox, enqueuePortfolioEvent } = await import('../src/lib/portfolio-events.js');
