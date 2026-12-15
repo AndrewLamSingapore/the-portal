@@ -84,8 +84,11 @@ export async function emitToPrime(event, { baseUrl = process.env.PRIME_BASE_URL,
 }
 
 export async function deliverPortfolioOutbox({ limit = 20, fetchImpl = fetch } = {}) {
-  // A disabled direct sender must not consume retries intended for the pull relay.
-  if (!process.env.PRIME_BASE_URL?.trim() || !process.env.PRIME_SPINE_TOKEN?.trim()) {
+  // Relay configuration owns delivery, even if incomplete: never fall back to
+  // direct delivery and compete with the pull consumer for the same outbox.
+  const relayConfigured = ['PORTFOLIO_RELAY_PRODUCER_TOKENS', 'PORTFOLIO_RELAY_CONSUMER_TOKEN',
+    'PORTFOLIO_RELAY_TOKEN', 'PRIME_TRUST_ABEX_RELAY_TOKEN'].some(key => process.env[key] !== undefined);
+  if (relayConfigured || !process.env.PRIME_BASE_URL?.trim() || !process.env.PRIME_SPINE_TOKEN?.trim()) {
     return { processed: 0, delivered: 0, dead: 0, mode: 'pull_relay' };
   }
   const sql = await database();

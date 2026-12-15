@@ -27,7 +27,8 @@ console.log('Portfolio outbox contract: OK');
 
 const { deliverPortfolioOutbox, enqueuePortfolioEvent } = await import('../src/lib/portfolio-events.js');
 const { neonConfig } = await import('@neondatabase/serverless');
-const keys = ['DATABASE_URL', 'PRIME_BASE_URL', 'PRIME_SPINE_TOKEN'];
+const relayKeys = ['PORTFOLIO_RELAY_PRODUCER_TOKENS', 'PORTFOLIO_RELAY_CONSUMER_TOKEN', 'PORTFOLIO_RELAY_TOKEN', 'PRIME_TRUST_ABEX_RELAY_TOKEN'];
+const keys = ['DATABASE_URL', 'PRIME_BASE_URL', 'PRIME_SPINE_TOKEN', ...relayKeys];
 const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 const oldFetch = neonConfig.fetchFunction;
 let stored = null;
@@ -46,6 +47,7 @@ try {
   process.env.DATABASE_URL = fixtureUrl.href;
   process.env.PRIME_BASE_URL = 'https://retired.fixture.invalid';
   delete process.env.PRIME_SPINE_TOKEN;
+  for (const key of relayKeys) delete process.env[key];
   neonConfig.fetchFunction = async (_url, request) => {
     queries++;
     const { query, params } = JSON.parse(request.body);
@@ -65,6 +67,17 @@ try {
   assert.deepEqual(await deliverPortfolioOutbox({ fetchImpl: async () => assert.fail('Disabled direct sender made a request') }),
     { processed: 0, delivered: 0, dead: 0, mode: 'pull_relay' });
   assert.equal(queries, 0, 'Disabled sender must not touch the database or burn retries');
+  process.env.PRIME_SPINE_TOKEN = 'fixture-direct-token';
+  for (const key of relayKeys) {
+    for (const value of ['', 'fixture-relay-config']) {
+      process.env[key] = value;
+      assert.deepEqual(await deliverPortfolioOutbox({ fetchImpl: async () => assert.fail('Competing direct sender made a request') }),
+        { processed: 0, delivered: 0, dead: 0, mode: 'pull_relay' });
+      assert.equal(queries, 0, 'Relay configuration must prevent all direct delivery database work');
+    }
+    delete process.env[key];
+  }
+  delete process.env.PRIME_SPINE_TOKEN;
   assert.equal((await enqueuePortfolioEvent(event)).queued, true);
   assert.equal((await enqueuePortfolioEvent(event)).queued, true);
   const conflict = await enqueuePortfolioEvent({ ...event, payload: { verdict: 'different' } });
