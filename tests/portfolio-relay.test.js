@@ -105,7 +105,7 @@ try {
   neonConfig.fetchFunction = async (_url, request) => {
     const { query, params } = JSON.parse(request.body);
     let rows = [];
-    if (!/^\\s*create\\b/i.test(query)) {
+    if (!/^\s*create\b/i.test(query)) {
       assert.match(query, /status='RETRY' and attempts>0 returning event_id/);
       const row = fixtures.get(params[0]);
       if (row?.status === 'RETRY' && row.attempts > 0) { row.status = 'DELIVERED'; rows = [[params[0]]]; }
