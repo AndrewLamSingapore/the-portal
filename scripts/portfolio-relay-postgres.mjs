@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { resolve } from 'node:path';
 import { neonConfig } from '@neondatabase/serverless';
-import { claimPortfolioEvents, acknowledgePortfolioClaims, acknowledgePortfolioEvents, redrivePortfolioEvents } from '../src/lib/portfolio-events.js';
+import { handlePortfolioRelay } from '../src/lib/portfolio-relay-endpoint.js';
+import { portalEvent, claimPortfolioEvents, acknowledgePortfolioClaims, acknowledgePortfolioEvents, redrivePortfolioEvents } from '../src/lib/portfolio-events.js';
 
 // Reuse the existing network-isolated, task-owned PostgreSQL CI container.
 const container = process.env.PORTAL_ADMISSION_TEST_CONTAINER;
@@ -100,6 +103,101 @@ try {
   assert.equal((await acknowledgePortfolioClaims([redriven])).acknowledged, 1);
   assert.equal(await psql("SELECT count(*) FROM portfolio_event_outbox WHERE status='DELIVERED' AND claim_token IS NULL;"), '2');
   console.log('PASS eighth lease, exhaustion, redrive and old claim denial');
+
+  // Cross-repository acceptance: actual pinned Python consumer and EventFabric,
+  // actual Portal endpoint and PostgreSQL SQL, with only transport substituted.
+  assert.ok(process.env.PORTAL_PAIRED_CONSUMER_ROOT, 'Pinned consumer checkout required');
+  const consumerRoot = resolve(process.env.PORTAL_PAIRED_CONSUMER_ROOT);
+  assert.ok(readFileSync(consumerRoot + '/app/portfolio_relay.py', 'utf8').includes('claim_protocol'));
+  const event = portalEvent('portal.experiment.completed', { synthetic: true, observation_available: false },
+    { eventId: 'paired-fixture', evidenceLevel: 'E1', provenance: ['synthetic:paired-relay'] });
+  await psql('INSERT INTO portfolio_event_outbox(event_id,event_json) VALUES(' + literal(event.event_id) + ',' + literal(JSON.stringify(event)) + '::jsonb);');
+  const relayKeys = ['PORTFOLIO_RELAY_CLAIM_PROTOCOL', 'PORTFOLIO_RELAY_CONSUMER_TOKEN', 'PORTFOLIO_RELAY_PRODUCER_TOKENS', 'PORTFOLIO_RELAY_TOKEN', 'PRIME_TRUST_ABEX_RELAY_TOKEN'];
+  const relaySaved = Object.fromEntries(relayKeys.map(k => [k, process.env[k]]));
+  const consumerToken = 'synthetic-paired-consumer-fixture-only';
+  for (const key of relayKeys) delete process.env[key];
+  process.env.PORTFOLIO_RELAY_CLAIM_PROTOCOL = '2';
+  process.env.PORTFOLIO_RELAY_CONSUMER_TOKEN = consumerToken;
+  process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS = '{}';
+  const python = [
+    'import json, tempfile, os',
+    'from pathlib import Path',
+    'from urllib.parse import parse_qs, urlsplit',
+    'from app.portfolio_relay import PortfolioRelayPoller',
+    'from app.event_fabric import EventFabric',
+    'class Response:',
+    '    def __init__(self, payload): self.payload = payload',
+    '    def __enter__(self): return self',
+    '    def __exit__(self, *args): return False',
+    '    def read(self): return json.dumps(self.payload).encode()',
+    'def opener(request, timeout):',
+    '    q = {k: v[0] for k,v in parse_qs(urlsplit(request.full_url).query).items()}',
+    '    print(json.dumps({"method": request.method, "query": q, "authorization": request.get_header("Authorization"), "body": json.loads(request.data) if request.data else None}), flush=True)',
+    '    reply = json.loads(input())',
+    '    if reply["status"] != 200: raise OSError("synthetic interrupted settlement")',
+    '    return Response(reply["body"])',
+    'with tempfile.TemporaryDirectory() as tmp:',
+    '    fabric = EventFabric(str(Path(tmp) / "events.db"))',
+    '    poller = PortfolioRelayPoller(fabric, url="https://portal.example.invalid/api/portfolio-relay", token=os.environ["PAIR_TOKEN"], opener=opener, claim_protocol="2")',
+    '    try: poller.pull_once()',
+    '    except OSError: pass',
+    '    else: raise AssertionError("missing interrupted ACK")',
+    '    assert len(fabric.recent()) == 1',
+    '    assert poller.pull_once() == {"claimed": 1, "ingested": 1, "acknowledged": 1}',
+    '    assert poller.pull_once() == {"claimed": 0, "ingested": 0, "acknowledged": 0}',
+    '    assert len(fabric.recent()) == 1',
+    '    with fabric.connect() as db:',
+    "        assert db.execute(\"SELECT count(*) FROM event_projections WHERE status='projected'\").fetchone()[0] == 4",
+    '    with fabric.memory.connect() as db:',
+    '        assert db.execute("SELECT count(*) FROM episodic_memory").fetchone()[0] == 1',
+  ].join('\n');
+  const requestEndpoint = async req => {
+    const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+    await handlePortfolioRelay({ method: req.method, query: req.query, headers: { authorization: req.authorization }, body: req.body }, res);
+    return { status: res.code, body: res.body };
+  };
+  let firstAck, staleChecked = false;
+  const child = spawn('python3', ['-B', '-c', python], {
+    cwd: consumerRoot, env: { PATH: process.env.PATH, PYTHONPATH: consumerRoot, PAIR_TOKEN: consumerToken },
+    stdio: ['pipe', 'pipe', 'inherit'], timeout: 60000,
+  });
+  const exited = new Promise((resolveExit, reject) => {
+    child.on('error', reject);
+    child.on('close', code => resolveExit(code));
+  });
+  try {
+    for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
+      const req = JSON.parse(line);
+      assert.equal(req.authorization, 'Bearer ' + consumerToken);
+      let reply;
+      if (req.method === 'POST' && !firstAck) {
+        firstAck = req.body;
+        assert.equal(firstAck.claims.length, 1);
+        await psql("UPDATE portfolio_event_outbox SET next_attempt_at=now()-interval '1 second' WHERE event_id='paired-fixture';");
+        reply = { status: 503, body: { error: 'synthetic_interruption_before_settlement' } };
+      } else {
+        reply = await requestEndpoint(req);
+        if (req.method === 'GET' && firstAck && reply.body.claims?.length && !staleChecked) {
+          assert.notEqual(reply.body.claims[0].claim_token, firstAck.claims[0].claim_token);
+          const stale = await requestEndpoint({ method: 'POST', authorization: req.authorization, body: firstAck });
+          assert.deepEqual(stale, { status: 200, body: { ok: true, acknowledged: 0 } });
+          staleChecked = true;
+        }
+      }
+      child.stdin.write(JSON.stringify(reply) + '\n');
+    }
+    assert.equal(await exited, 0);
+    assert.ok(staleChecked);
+    assert.equal(await psql("SELECT status||':'||attempts FROM portfolio_event_outbox WHERE event_id='paired-fixture';"), 'DELIVERED:2');
+    console.log('PASS paired actual consumer, interrupted ACK, stale claim denial and single durable projection');
+  } finally {
+    child.stdin.end();
+    if (child.exitCode === null) child.kill();
+    for (const [key, value] of Object.entries(relaySaved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 
   // Rollback rehearsal retains the additive column and all delivered records.
   const delivered = await snapshot();
