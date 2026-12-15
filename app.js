@@ -598,7 +598,7 @@ function drawGraph() {
   const buttons = nodes.map(node => {
     const position = positions[node.id];
     const title = String(node.title || 'Untitled artifact');
-    return `<button class="node${node.id === state.activeId ? ' active' : ''}" type="button" data-node="${escapeHtml(node.id)}" aria-label="Open ${escapeHtml(title)}" style="left:${position.x - 9}px;top:${position.y - 9}px"><span>${escapeHtml(title.length > 28 ? `${title.slice(0, 26)}…` : title)}</span></button>`;
+    return `<button class="node${node.id === state.activeId ? ' active' : ''}" type="button" data-node="${escapeHtml(node.id)}" aria-label="Open ${escapeHtml(title)}" style="left:${position.x - 22}px;top:${position.y - 22}px"><span>${escapeHtml(title.length > 28 ? `${title.slice(0, 26)}…` : title)}</span></button>`;
   }).join('');
   box.innerHTML = lines + buttons;
   box.querySelectorAll('[data-node]').forEach(button => button.addEventListener('click', () => showArtifact(button.dataset.node, button)));
