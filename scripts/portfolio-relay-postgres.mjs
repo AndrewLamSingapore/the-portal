@@ -59,7 +59,7 @@ try {
     const statement = query.replace(/\$(\d+)/g, (_, index) => literal(params[Number(index)-1]));
     const isClaim = /returning outbox\.event_json,outbox\.attempts,outbox\.claim_token\s*$/i.test(query);
     const isId = /returning (?:outbox\.)?event_id\s*$/i.test(query);
-    assert.ok(isClaim || isId || /^\s*create\b/i.test(query), 'Unexpected fixture SQL');
+    assert.ok(isClaim || isId || /^\s*do \$outbox\$/i.test(query), 'Unexpected fixture SQL');
     const out = await psql(statement + ';');
     const fields = isClaim
       ? [{ name: 'event_json', dataTypeID: 3802 }, { name: 'attempts', dataTypeID: 23 }, { name: 'claim_token', dataTypeID: 2950 }]

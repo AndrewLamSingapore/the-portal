@@ -13,12 +13,22 @@ export function portalEvent(eventType, payload, { eventId, occurredAt = new Date
 export async function ensurePortfolioOutbox() {
   const sql = await database();
   if (!sql) return false;
-  await sql`create table if not exists portfolio_event_outbox(
-    event_id text primary key,event_json jsonb not null,status text not null default 'PENDING',
-    attempts integer not null default 0,next_attempt_at timestamptz not null default now(),
-    last_error text,claim_token uuid,delivered_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
-    check(status in ('PENDING','RETRY','DELIVERED','DEAD')))`;
-  await sql`create index if not exists portfolio_event_outbox_delivery_idx on portfolio_event_outbox(status,next_attempt_at)`;
+  // Serialize only missing-schema initialization across serverless instances.
+  // CREATE ... IF NOT EXISTS alone does not fence concurrent catalog writes.
+  await sql`do $outbox$
+    begin
+      if to_regclass('public.portfolio_event_outbox') is null
+          or to_regclass('public.portfolio_event_outbox_delivery_idx') is null then
+        perform pg_advisory_xact_lock(hashtext('portal.portfolio_event_outbox'), 0);
+        create table if not exists portfolio_event_outbox(
+          event_id text primary key,event_json jsonb not null,status text not null default 'PENDING',
+          attempts integer not null default 0,next_attempt_at timestamptz not null default now(),
+          last_error text,claim_token uuid,delivered_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
+          check(status in ('PENDING','RETRY','DELIVERED','DEAD')));
+        create index if not exists portfolio_event_outbox_delivery_idx on portfolio_event_outbox(status,next_attempt_at);
+      end if;
+    end
+  $outbox$`;
   return true;
 }
 

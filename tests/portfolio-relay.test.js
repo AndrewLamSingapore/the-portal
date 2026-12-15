@@ -111,7 +111,7 @@ try {
   neonConfig.fetchFunction = async (_url, request) => {
     const { query, params } = JSON.parse(request.body);
     let rows = [];
-    if (!/^\s*create\b/i.test(query)) {
+    if (!/^\s*do \$outbox\$/i.test(query)) {
       assert.match(query, /status='RETRY' and attempts>0 and claim_token is null returning event_id/);
       const row = fixtures.get(params[0]);
       if (row?.status === 'RETRY' && row.attempts > 0) { row.status = 'DELIVERED'; rows = [[params[0]]]; }
@@ -150,7 +150,7 @@ try {
   neonConfig.fetchFunction = async (_url, request) => {
     const { query, params } = JSON.parse(request.body);
     let rows = [];
-    if (!/^\s*create\b/i.test(query)) {
+    if (!/^\s*do \$outbox\$/i.test(query)) {
       assert.match(query, /attempts>=8 and next_attempt_at<=now\(\)/);
       assert.match(query, /attempts<8 and next_attempt_at<=now\(\)/);
       assert.equal((query.match(/for update skip locked limit/g) || []).length, 2);
