@@ -111,8 +111,8 @@ try {
   neonConfig.fetchFunction = async (_url, request) => {
     const { query, params } = JSON.parse(request.body);
     let rows = [];
-    if (!/^\s*create\b/i.test(query)) {
-      assert.match(query, /status='RETRY' and attempts>0 returning event_id/);
+    if (!/^\s*do \$outbox\$/i.test(query)) {
+      assert.match(query, /status='RETRY' and attempts>0 and claim_token is null returning event_id/);
       const row = fixtures.get(params[0]);
       if (row?.status === 'RETRY' && row.attempts > 0) { row.status = 'DELIVERED'; rows = [[params[0]]]; }
     }
@@ -150,13 +150,14 @@ try {
   neonConfig.fetchFunction = async (_url, request) => {
     const { query, params } = JSON.parse(request.body);
     let rows = [];
-    if (!/^\s*create\b/i.test(query)) {
+    if (!/^\s*do \$outbox\$/i.test(query)) {
       assert.match(query, /attempts>=8 and next_attempt_at<=now\(\)/);
       assert.match(query, /attempts<8 and next_attempt_at<=now\(\)/);
       assert.equal((query.match(/for update skip locked limit/g) || []).length, 2);
       assert.match(query, /status='DEAD',last_error='delivery_attempts_exhausted'/);
       assert.match(query, /next_attempt_at=now\(\)\+\$3::integer\*interval '1 second'/);
-      assert.deepEqual(params.map(Number), [2, 2, 60]);
+      assert.deepEqual(params.slice(0, 3).map(Number), [2, 2, 60]);
+      assert.equal(params[3], null);
       const eligible = row => ['PENDING', 'RETRY'].includes(row.status) && row.due;
       for (const row of retryRows.filter(row => eligible(row) && row.attempts >= 8).slice(0, 2)) row.status = 'DEAD';
       for (const row of retryRows.filter(row => eligible(row) && row.attempts < 8).slice(0, 2)) {
@@ -183,3 +184,27 @@ try {
   else process.env.DATABASE_URL = priorDb;
 }
 console.log('Bounded pull retry and final lease contract: PASS');
+
+// Explicit protocol gate rejects legacy or malformed ACKs before storage.
+const protocolKeys = [...storageKeys, 'PORTFOLIO_RELAY_CLAIM_PROTOCOL'];
+const protocolSaved = Object.fromEntries(protocolKeys.map(key => [key, process.env[key]]));
+try {
+  Object.assign(process.env, env);
+  delete process.env.DATABASE_URL;
+  process.env.PORTFOLIO_RELAY_CLAIM_PROTOCOL = '2';
+  await denied('GET', consumer, {}, 409);
+  await denied('POST', consumer, { action: 'ack', event_ids: ['fixture-id'] }, 409);
+  await denied('POST', consumer, { action: 'ack', claim_protocol: 2, claims: [] }, 422);
+  await denied('POST', consumer, { action: 'ack', claim_protocol: 2, claims: [{ event_id: 'fixture-id', claim_token: 'invalid' }] }, 422);
+  const claim = { event_id: 'fixture-id', claim_token: 'c5fcdb1a-49d0-46dd-88b3-2d4ce93d06ee' };
+  await denied('POST', consumer, { action: 'ack', claim_protocol: 2, claims: [claim, claim] }, 422);
+  await denied('POST', consumer, { action: 'ack', claim_protocol: 2, claims: [claim] }, 503);
+  delete process.env.PORTFOLIO_RELAY_CLAIM_PROTOCOL;
+  await denied('POST', consumer, { action: 'ack', claim_protocol: 2, claims: [claim] }, 409);
+} finally {
+  for (const [key, value] of Object.entries(protocolSaved)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+console.log('Claim protocol cutover guards: PASS');

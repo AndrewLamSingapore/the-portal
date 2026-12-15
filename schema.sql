@@ -95,6 +95,8 @@ create table if not exists portfolio_event_outbox (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Additive claim fencing; apply before deploying the claim-token runtime.
+alter table portfolio_event_outbox add column if not exists claim_token uuid;
 create index if not exists portfolio_event_outbox_delivery_idx on portfolio_event_outbox(status,next_attempt_at);
 create table if not exists semantic_embeddings (
   entity_id text not null,

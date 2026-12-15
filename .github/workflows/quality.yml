@@ -26,6 +26,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: AndrewLamSingapore/orqevia
+          ref: 65988ffe39d282f6ff9c12715ec31ca82bcd42f6
+          path: mve_sources/orqevia
+          persist-credentials: false
+      - name: Isolate pinned consumer checkout from Portal source checks
+        run: |
+          mv mve_sources/orqevia "$RUNNER_TEMP/orqevia-paired-consumer"
+          rmdir mve_sources
       - run: npm ci
       - run: node --check inhabitants.js && node --check scripts/inhabitants-smoke.mjs
       - run: npm run verify
@@ -34,6 +44,7 @@ jobs:
       - name: Verify shared admission on disposable PostgreSQL
         env:
           PORTAL_ADMISSION_TEST_CONTAINER: abex-portal-admission-ci
+          PORTAL_PAIRED_CONSUMER_ROOT: ${{ runner.temp }}/orqevia-paired-consumer
         run: |
           docker run -d --rm --name "$PORTAL_ADMISSION_TEST_CONTAINER" --label portal.admission-test=1 --network none --memory=384m --cpus=1 --volume /var/lib/postgresql/data -e POSTGRES_HOST_AUTH_METHOD=trust postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
           trap 'docker rm -f -v "$PORTAL_ADMISSION_TEST_CONTAINER" >/dev/null 2>&1 || true' EXIT
@@ -45,6 +56,7 @@ jobs:
           npm run test:budget:postgres
           node scripts/hypothesis-review-postgres.mjs
           node scripts/living-engine-postgres.mjs
+          node scripts/portfolio-relay-postgres.mjs
       - run: npm run synthetic:result
       - name: Verify the PRIME authorization contract
         run: npm run prime:authorization

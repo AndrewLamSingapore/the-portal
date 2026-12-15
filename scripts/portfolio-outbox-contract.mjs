@@ -51,7 +51,7 @@ try {
   neonConfig.fetchFunction = async (_url, request) => {
     queries++;
     const { query, params } = JSON.parse(request.body);
-    if (/^\s*create\b/i.test(query)) return reply([]);
+    if (/^\s*do \$outbox\$/i.test(query)) return reply([]);
     if (/^\s*insert\b/i.test(query)) {
       assert.match(query, /on conflict\(event_id\) do nothing returning event_id/i);
       if (stored) return reply([]);

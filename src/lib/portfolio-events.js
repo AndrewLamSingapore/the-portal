@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { assertContract } from './generated/portfolio-contracts.js';
 
 async function database() { const { db } = await import('../../lib/db.js'); return db(); }
@@ -12,12 +13,22 @@ export function portalEvent(eventType, payload, { eventId, occurredAt = new Date
 export async function ensurePortfolioOutbox() {
   const sql = await database();
   if (!sql) return false;
-  await sql`create table if not exists portfolio_event_outbox(
-    event_id text primary key,event_json jsonb not null,status text not null default 'PENDING',
-    attempts integer not null default 0,next_attempt_at timestamptz not null default now(),
-    last_error text,delivered_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
-    check(status in ('PENDING','RETRY','DELIVERED','DEAD')))`;
-  await sql`create index if not exists portfolio_event_outbox_delivery_idx on portfolio_event_outbox(status,next_attempt_at)`;
+  // Serialize only missing-schema initialization across serverless instances.
+  // CREATE ... IF NOT EXISTS alone does not fence concurrent catalog writes.
+  await sql`do $outbox$
+    begin
+      if to_regclass('public.portfolio_event_outbox') is null
+          or to_regclass('public.portfolio_event_outbox_delivery_idx') is null then
+        perform pg_advisory_xact_lock(hashtext('portal.portfolio_event_outbox'), 0);
+        create table if not exists portfolio_event_outbox(
+          event_id text primary key,event_json jsonb not null,status text not null default 'PENDING',
+          attempts integer not null default 0,next_attempt_at timestamptz not null default now(),
+          last_error text,claim_token uuid,delivered_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
+          check(status in ('PENDING','RETRY','DELIVERED','DEAD')));
+        create index if not exists portfolio_event_outbox_delivery_idx on portfolio_event_outbox(status,next_attempt_at);
+      end if;
+    end
+  $outbox$`;
   return true;
 }
 
@@ -35,12 +46,13 @@ export async function enqueuePortfolioEvent(event) {
   return { queued: true, event_id: event.event_id };
 }
 
-export async function claimPortfolioEvents({ limit = 20, visibilitySeconds = 120 } = {}) {
+export async function claimPortfolioEvents({ limit = 20, visibilitySeconds = 120, fenced = false } = {}) {
   const sql = await database();
   if (!sql) return { events: [], reason: 'DATABASE_URL not configured' };
   await ensurePortfolioOutbox();
   const capped = Math.max(1, Math.min(Math.trunc(Number(limit) || 20), 100));
   const lease = Math.max(30, Math.min(Math.trunc(Number(visibilitySeconds) || 120), 900));
+  const claimToken = fenced ? randomUUID() : null;
   // Preserve the last active lease: exhaust only due attempts. Both
   // selections lock disjoint rows, and each is bounded by the batch size.
   const rows = await sql`with exhausted as (
@@ -49,7 +61,7 @@ export async function claimPortfolioEvents({ limit = 20, visibilitySeconds = 120
     order by next_attempt_at,event_id for update skip locked limit ${capped}
   ), retired as (
     update portfolio_event_outbox as outbox
-    set status='DEAD',last_error='delivery_attempts_exhausted',updated_at=now()
+    set status='DEAD',last_error='delivery_attempts_exhausted',claim_token=null,updated_at=now()
     from exhausted where outbox.event_id=exhausted.event_id
     returning outbox.event_id
   ), candidates as (
@@ -57,10 +69,11 @@ export async function claimPortfolioEvents({ limit = 20, visibilitySeconds = 120
     where status in ('PENDING','RETRY') and attempts<8 and next_attempt_at<=now()
     order by created_at,event_id for update skip locked limit ${capped}
   ) update portfolio_event_outbox as outbox
-    set status='RETRY',attempts=outbox.attempts+1,next_attempt_at=now()+${lease}::integer*interval '1 second',updated_at=now()
+    set status='RETRY',attempts=outbox.attempts+1,next_attempt_at=now()+${lease}::integer*interval '1 second',claim_token=${claimToken}::uuid,updated_at=now()
     from candidates where outbox.event_id=candidates.event_id
-    returning outbox.event_json,outbox.attempts`;
-  return { events: rows.map(row => row.event_json), lease_seconds: lease };
+    returning outbox.event_json,outbox.attempts,outbox.claim_token`;
+  return { events: rows.map(row => row.event_json), lease_seconds: lease,
+    ...(fenced ? { claim_protocol: 2, claims: rows.map(row => ({ event_id: row.event_json.event_id, claim_token: row.claim_token })) } : {}) };
 }
 
 export async function acknowledgePortfolioEvents(eventIds = []) {
@@ -70,10 +83,23 @@ export async function acknowledgePortfolioEvents(eventIds = []) {
   const ids = [...new Set(eventIds.map(String).filter(Boolean))].slice(0, 100);
   let acknowledged = 0;
   for (const eventId of ids) {
-    const rows = await sql`update portfolio_event_outbox set status='DELIVERED',delivered_at=now(),last_error=null,updated_at=now() where event_id=${eventId} and status='RETRY' and attempts>0 returning event_id`;
+    const rows = await sql`update portfolio_event_outbox set status='DELIVERED',delivered_at=now(),last_error=null,updated_at=now() where event_id=${eventId} and status='RETRY' and attempts>0 and claim_token is null returning event_id`;
     acknowledged += rows.length;
   }
   return { acknowledged };
+}
+
+// Bind settlement to the exact lease, not the resettable attempt counter.
+export async function acknowledgePortfolioClaims(claims) {
+  const sql = await database();
+  if (!sql) return { acknowledged: 0, reason: 'DATABASE_URL not configured' };
+  const rows = await sql`update portfolio_event_outbox as outbox
+    set status='DELIVERED',delivered_at=now(),last_error=null,claim_token=null,updated_at=now()
+    from jsonb_to_recordset(${JSON.stringify(claims)}::jsonb) as claimed(event_id text,claim_token uuid)
+    where outbox.event_id=claimed.event_id and outbox.claim_token=claimed.claim_token
+      and outbox.status='RETRY' and outbox.attempts>0 and outbox.next_attempt_at>now()
+    returning outbox.event_id`;
+  return { acknowledged: rows.length };
 }
 
 export async function emitToPrime(event, { baseUrl = process.env.PRIME_BASE_URL, token = process.env.PRIME_SPINE_TOKEN, fetchImpl = fetch } = {}) {
@@ -97,7 +123,7 @@ export async function deliverPortfolioOutbox({ limit = 20, fetchImpl = fetch } =
   // Relay configuration owns delivery, even if incomplete: never fall back to
   // direct delivery and compete with the pull consumer for the same outbox.
   const relayConfigured = ['PORTFOLIO_RELAY_PRODUCER_TOKENS', 'PORTFOLIO_RELAY_CONSUMER_TOKEN',
-    'PORTFOLIO_RELAY_TOKEN', 'PRIME_TRUST_ABEX_RELAY_TOKEN'].some(key => process.env[key] !== undefined);
+    'PORTFOLIO_RELAY_TOKEN', 'PRIME_TRUST_ABEX_RELAY_TOKEN', 'PORTFOLIO_RELAY_CLAIM_PROTOCOL'].some(key => process.env[key] !== undefined);
   if (relayConfigured || !process.env.PRIME_BASE_URL?.trim() || !process.env.PRIME_SPINE_TOKEN?.trim()) {
     return { processed: 0, delivered: 0, dead: 0, mode: 'pull_relay' };
   }
@@ -166,14 +192,14 @@ export async function redrivePortfolioEvents({ eventIds = [], limit = 20 } = {})
   let rows;
   if (ids.length) {
     rows = await sql`update portfolio_event_outbox set status='RETRY',attempts=0,
-      next_attempt_at=now(),last_error=null,delivered_at=null,updated_at=now()
+      next_attempt_at=now(),last_error=null,claim_token=null,delivered_at=null,updated_at=now()
       where status='DEAD' and event_id=any(${ids}::text[]) returning event_id`;
   } else {
     rows = await sql`with candidates as (
       select event_id from portfolio_event_outbox where status='DEAD'
       order by updated_at for update skip locked limit ${capped}
     ) update portfolio_event_outbox as outbox set status='RETRY',attempts=0,
-      next_attempt_at=now(),last_error=null,delivered_at=null,updated_at=now()
+      next_attempt_at=now(),last_error=null,claim_token=null,delivered_at=null,updated_at=now()
       from candidates where outbox.event_id=candidates.event_id returning outbox.event_id`;
   }
   return { redriven: rows.length, event_ids: rows.map(row => row.event_id) };
