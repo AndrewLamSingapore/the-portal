@@ -60,7 +60,7 @@ export async function acknowledgePortfolioEvents(eventIds = []) {
   const ids = [...new Set(eventIds.map(String).filter(Boolean))].slice(0, 100);
   let acknowledged = 0;
   for (const eventId of ids) {
-    const rows = await sql`update portfolio_event_outbox set status='DELIVERED',delivered_at=now(),last_error=null,updated_at=now() where event_id=${eventId} and status!='DELIVERED' returning event_id`;
+    const rows = await sql`update portfolio_event_outbox set status='DELIVERED',delivered_at=now(),last_error=null,updated_at=now() where event_id=${eventId} and status='RETRY' and attempts>0 returning event_id`;
     acknowledged += rows.length;
   }
   return { acknowledged };
