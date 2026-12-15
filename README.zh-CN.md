@@ -8,9 +8,9 @@
 
 ## 初次访问
 
-The Portal（探索门户）帮助用户把想法转化为结构化问题、可能的解释及可供研究的实验。可从本地发现练习开始，无需账户或模型调用，即可体验确定性流程。
+The Portal（探索门户）是引导式研究与探索原型。在本地探索工具中输入一个想法，即可生成结构化问题、不同假设与拟议实验，无需账户或模型调用。输出是进一步调查的起点，而非经验证的发现。
 
-[打开 The Portal](https://the-portal-ten.vercel.app/) · [本地发现](https://the-portal-ten.vercel.app/local-discovery) · [架构](ARCHITECTURE.md)
+[**立即探索一个想法**](https://the-portal-ten.vercel.app/local-discovery) · [打开 The Portal](https://the-portal-ten.vercel.app/) · [架构](ARCHITECTURE.md)
 
 **当前边界：** 提出的假设不是科学发现；独立的多用户有效性与来源检索评估仍需验证。
 
