@@ -13,6 +13,7 @@ export async function handlePortfolioRelay(req, res) {
     if (req.method === 'GET') {
       if (!principal.consumer) return res.status(403).json({ error: 'operation_denied' });
       const result = await claimPortfolioEvents({ limit: req.query?.limit, visibilitySeconds: req.query?.visibility_seconds });
+      if (result.reason) return res.status(503).json({ ok: false, error: 'relay_storage_unavailable' });
       console.log(JSON.stringify({ level: 'info', message: 'portfolio_relay_claim', route: '/api/portfolio-relay', count: result.events.length, duration_ms: Date.now() - started }));
       return res.status(200).json({ ok: true, ...result });
     }
@@ -41,11 +42,13 @@ export async function handlePortfolioRelay(req, res) {
     }
     if (body.action === 'redrive') {
       const result = await redrivePortfolioEvents({ eventIds: Array.isArray(body.event_ids) ? body.event_ids : [], limit: body.limit });
+      if (result.reason) return res.status(503).json({ ok: false, error: 'relay_storage_unavailable' });
       console.log(JSON.stringify({ level: 'info', message: 'portfolio_relay_redrive', route: '/api/portfolio-relay', count: result.redriven, duration_ms: Date.now() - started }));
       return res.status(200).json({ ok: true, ...result });
     }
     if (body.action === 'ack') {
       const result = await acknowledgePortfolioEvents(Array.isArray(body.event_ids) ? body.event_ids : []);
+      if (result.reason) return res.status(503).json({ ok: false, error: 'relay_storage_unavailable' });
       console.log(JSON.stringify({ level: 'info', message: 'portfolio_relay_ack', route: '/api/portfolio-relay', count: result.acknowledged, duration_ms: Date.now() - started }));
       return res.status(200).json({ ok: true, ...result });
     }
