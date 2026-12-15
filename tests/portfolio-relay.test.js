@@ -130,3 +130,56 @@ try {
   else process.env.DATABASE_URL = priorDb;
 }
 console.log('Relay storage availability and acknowledgment state guards: PASS');
+
+// The pull path must exhaust due retries without consuming the last active lease.
+// This transport fixture asserts the actual SQL predicates and models their effects.
+const { claimPortfolioEvents } = await import('../src/lib/portfolio-events.js');
+const retryRows = [
+  { id: 'final-due', status: 'RETRY', attempts: 8, due: true },
+  { id: 'final-active', status: 'RETRY', attempts: 8, due: false },
+  { id: 'seventh-due', status: 'RETRY', attempts: 7, due: true },
+  { id: 'fresh', status: 'PENDING', attempts: 0, due: true },
+  { id: 'delivered', status: 'DELIVERED', attempts: 8, due: true },
+  { id: 'redriven', status: 'RETRY', attempts: 0, due: true },
+];
+try {
+  const fixtureUrl = new URL('postgresql://fixture.invalid/portal');
+  fixtureUrl.username = 'fixture';
+  fixtureUrl.password = 'fixture';
+  process.env.DATABASE_URL = fixtureUrl.href;
+  neonConfig.fetchFunction = async (_url, request) => {
+    const { query, params } = JSON.parse(request.body);
+    let rows = [];
+    if (!/^\s*create\b/i.test(query)) {
+      assert.match(query, /attempts>=8 and next_attempt_at<=now\(\)/);
+      assert.match(query, /attempts<8 and next_attempt_at<=now\(\)/);
+      assert.equal((query.match(/for update skip locked limit/g) || []).length, 2);
+      assert.match(query, /status='DEAD',last_error='delivery_attempts_exhausted'/);
+      assert.match(query, /next_attempt_at=now\(\)\+\$3::integer\*interval '1 second'/);
+      assert.deepEqual(params.map(Number), [2, 2, 60]);
+      const eligible = row => ['PENDING', 'RETRY'].includes(row.status) && row.due;
+      for (const row of retryRows.filter(row => eligible(row) && row.attempts >= 8).slice(0, 2)) row.status = 'DEAD';
+      for (const row of retryRows.filter(row => eligible(row) && row.attempts < 8).slice(0, 2)) {
+        row.status = 'RETRY'; row.attempts++; row.due = false;
+        rows.push([JSON.stringify({ event_id: row.id }), String(row.attempts)]);
+      }
+    }
+    return { ok: true, json: async () => ({ fields: [{ name: 'event_json', dataTypeID: 3802 }, { name: 'attempts', dataTypeID: 23 }], rows }) };
+  };
+  const first = await claimPortfolioEvents({ limit: 2.9, visibilitySeconds: 60.9 });
+  assert.deepEqual(first, { events: [{ event_id: 'seventh-due' }, { event_id: 'fresh' }], lease_seconds: 60 });
+  assert.equal(retryRows[0].status, 'DEAD');
+  assert.equal(retryRows[1].status, 'RETRY');
+  assert.equal(retryRows[2].attempts, 8);
+  assert.equal(retryRows[4].status, 'DELIVERED');
+  retryRows[2].due = true;
+  const second = await claimPortfolioEvents({ limit: 2, visibilitySeconds: 60 });
+  assert.deepEqual(second.events, [{ event_id: 'redriven' }]);
+  assert.equal(retryRows[2].status, 'DEAD');
+  assert.equal(retryRows[5].attempts, 1);
+} finally {
+  neonConfig.fetchFunction = priorFetch;
+  if (priorDb === undefined) delete process.env.DATABASE_URL;
+  else process.env.DATABASE_URL = priorDb;
+}
+console.log('Bounded pull retry and final lease contract: PASS');
