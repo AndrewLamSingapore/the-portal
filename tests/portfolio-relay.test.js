@@ -98,7 +98,10 @@ const priorDb = process.env.DATABASE_URL;
 const priorFetch = neonConfig.fetchFunction;
 const fixtures = new Map([['pending', { status: 'PENDING', attempts: 0 }], ['dead', { status: 'DEAD', attempts: 8 }], ['redriven', { status: 'RETRY', attempts: 0 }], ['claimed', { status: 'RETRY', attempts: 1 }]]);
 try {
-  process.env.DATABASE_URL = 'postgresql://fixture:fixture@fixture.invalid/portal';
+  const fixtureUrl = new URL('postgresql://fixture.invalid/portal');
+  fixtureUrl.username = 'fixture';
+  fixtureUrl.password = 'fixture';
+  process.env.DATABASE_URL = fixtureUrl.href;
   neonConfig.fetchFunction = async (_url, request) => {
     const { query, params } = JSON.parse(request.body);
     let rows = [];
