@@ -84,6 +84,12 @@ try {
   delete process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS;
   delete process.env.PORTFOLIO_RELAY_CONSUMER_TOKEN;
   await denied('POST', shared, { action: 'redrive' }, 503);
+  await denied('POST', shared, { action: 'redrive', event_ids: ['fixture-id'] }, 503);
+  for (const event_ids of [null, 'fixture-id', {}, [], [''], [' '], [' fixture-id'], [7], ['fixture-id', null], Array(101).fill('fixture-id')]) {
+    // Missing storage returns 503 for a valid request, so 422 proves the
+    // invalid selector was rejected before attempting the outbox mutation.
+    await denied('POST', shared, { action: 'redrive', event_ids }, 422);
+  }
 } finally {
   for (const [key, value] of Object.entries(storageSaved)) {
     if (value === undefined) delete process.env[key];
