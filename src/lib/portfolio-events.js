@@ -93,11 +93,17 @@ export async function acknowledgePortfolioEvents(eventIds = []) {
 export async function acknowledgePortfolioClaims(claims) {
   const sql = await database();
   if (!sql) return { acknowledged: 0, reason: 'DATABASE_URL not configured' };
-  const rows = await sql`update portfolio_event_outbox as outbox
-    set status='DELIVERED',delivered_at=now(),last_error=null,claim_token=null,updated_at=now()
-    from jsonb_to_recordset(${JSON.stringify(claims)}::jsonb) as claimed(event_id text,claim_token uuid)
-    where outbox.event_id=claimed.event_id and outbox.claim_token=claimed.claim_token
-      and outbox.status='RETRY' and outbox.attempts>0 and outbox.next_attempt_at>now()
+  // Do not wait on a competing writer and settle against a stale transaction clock.
+  const rows = await sql`with locked as materialized (
+    select outbox.event_id, outbox.claim_token from portfolio_event_outbox as outbox
+    join jsonb_to_recordset(${JSON.stringify(claims)}::jsonb) as claimed(event_id text,claim_token uuid)
+      on outbox.event_id=claimed.event_id and outbox.claim_token=claimed.claim_token
+    where outbox.status='RETRY' and outbox.attempts>0
+    for update of outbox skip locked
+  ) update portfolio_event_outbox as outbox
+    set status='DELIVERED',delivered_at=clock_timestamp(),last_error=null,claim_token=null,updated_at=clock_timestamp()
+    from locked where outbox.event_id=locked.event_id and outbox.claim_token=locked.claim_token
+      and outbox.status='RETRY' and outbox.attempts>0 and outbox.next_attempt_at>clock_timestamp()
     returning outbox.event_id`;
   return { acknowledged: rows.length };
 }

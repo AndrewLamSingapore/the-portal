@@ -199,6 +199,37 @@ try {
     }
   }
 
+  // Hold a competing row lock until after ACK returns. Settlement must skip
+  // the locked row rather than wait and authorize against an old clock.
+  await psql("INSERT INTO portfolio_event_outbox(event_id,event_json) VALUES('lock-fixture','{\"event_id\":\"lock-fixture\"}');");
+  const lockedClaim = (await claim()).claims[0];
+  assert.equal(lockedClaim.event_id, 'lock-fixture');
+  const locker = spawn('docker', ['exec','-i',container,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',database], {
+    stdio: ['pipe','pipe','inherit'], timeout: 20000,
+  });
+  const lockExit = new Promise((resolveExit, reject) => {
+    locker.on('error', reject);
+    locker.on('close', resolveExit);
+  });
+  const lockLines = createInterface({ input: locker.stdout, crlfDelay: Infinity });
+  const ready = lockLines[Symbol.asyncIterator]();
+  try {
+    locker.stdin.write("SET idle_in_transaction_session_timeout='15s';\nBEGIN;\nSELECT event_id FROM portfolio_event_outbox WHERE event_id='lock-fixture' FOR UPDATE;\n");
+    assert.deepEqual(await ready.next(), { value: 'lock-fixture', done: false });
+    assert.equal((await acknowledgePortfolioClaims([lockedClaim])).acknowledged, 0);
+    assert.equal(await psql("SELECT status FROM portfolio_event_outbox WHERE event_id='lock-fixture';"), 'RETRY');
+  } finally {
+    locker.stdin.end('ROLLBACK;\n');
+    lockLines.close();
+    assert.equal(await lockExit, 0);
+  }
+  await psql("UPDATE portfolio_event_outbox SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE event_id='lock-fixture';");
+  assert.equal((await acknowledgePortfolioClaims([lockedClaim])).acknowledged, 0);
+  const recovered = (await claim()).claims[0];
+  assert.notEqual(recovered.claim_token, lockedClaim.claim_token);
+  assert.equal((await acknowledgePortfolioClaims([recovered])).acknowledged, 1);
+  console.log('PASS locked ACK skips competing writer, expired claim denied, fresh claim settles');
+
   // Rollback rehearsal retains the additive column and all delivered records.
   const delivered = await snapshot();
   await psql('BEGIN; ALTER TABLE portfolio_event_outbox DROP COLUMN claim_token; ROLLBACK;');
