@@ -8,9 +8,9 @@
 
 ## First-time visitor
 
-The Portal helps people turn an idea into structured questions, possible explanations and experiments to investigate. Start with the local discovery exercise to explore the deterministic workflow without an account or model call.
+The Portal is a guided research and discovery prototype. Enter an idea in Local Discovery to turn it into a structured question, competing hypotheses and proposed experiments without an account or model call. The output is a starting point for investigation, not a verified discovery.
 
-[Open The Portal](https://the-portal-ten.vercel.app/) · [Local discovery](https://the-portal-ten.vercel.app/local-discovery) · [Architecture](ARCHITECTURE.md)
+[**Explore an idea now**](https://the-portal-ten.vercel.app/local-discovery) · [Open The Portal](https://the-portal-ten.vercel.app/) · [Architecture](ARCHITECTURE.md)
 
 **What is established:** Proposed hypotheses are not scientific discoveries; independent multi-user effectiveness and source retrieval evaluation remain separate.
 
