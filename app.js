@@ -697,7 +697,17 @@ function closeDrawer() {
     if (element instanceof HTMLElement) element.removeAttribute('inert');
   });
   document.body.style.overflow = '';
-  if (state.lastTrigger instanceof HTMLElement) state.lastTrigger.focus();
+  // Opening a graph artifact redraws its node buttons, detaching the original
+  // opener. Restore focus to the replacement for the same artifact, not body.
+  const opener = state.lastTrigger;
+  if (opener instanceof HTMLElement) {
+    if (opener.isConnected) opener.focus();
+    else if (opener.dataset.node) {
+      const replacement = [...el('graph').querySelectorAll('[data-node]')]
+        .find(button => button.dataset.node === opener.dataset.node);
+      (replacement || el('resetGraph'))?.focus();
+    }
+  }
   updateCardMetadata(null);
   clearCardUrl();
 }

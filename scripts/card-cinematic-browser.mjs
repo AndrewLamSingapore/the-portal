@@ -240,6 +240,24 @@ try {
           assert.ok(await card.evaluate(node => node === document.activeElement), 'card focus not restored');
         }
       });
+      await check(device + ' graph drawer restores focus to the redrawn node', async () => {
+        const node = page.locator('#graph button[data-node]').first();
+        const drawer = page.locator('#drawer');
+        const close = page.locator('#closeDrawer');
+        await node.waitFor({ state: 'visible', timeout: 6000 });
+        for (const mode of ['click', 'escape']) {
+          const id = await node.getAttribute('data-node');
+          await node.click({ timeout: 6000 });
+          assert.equal(await drawer.getAttribute('aria-hidden'), 'false');
+          assert.ok(await close.evaluate(element => element === document.activeElement));
+          if (mode === 'click') await close.click();
+          else await page.keyboard.press('Escape');
+          assert.equal(await drawer.getAttribute('aria-hidden'), 'true');
+          assert.ok(await drawer.evaluate(element => element.inert));
+          assert.equal(await page.evaluate(() => document.activeElement?.dataset.node), id,
+            'graph focus must return to the replacement node after redraw');
+        }
+      });
       await check(device + ' delayed startup never replaces a visitor-owned drawer focus target', async () => {
         const fresh = await freshPage(viewport);
         let release;
