@@ -70,7 +70,11 @@ export async function emitToPrime(event, { baseUrl = process.env.PRIME_BASE_URL,
   assertContract('portfolio-event-v1', event);
   if (!baseUrl) return { delivered: false, reason: 'PRIME_BASE_URL not configured', event };
   if (!token) return { delivered: false, reason: 'PRIME_SPINE_TOKEN not configured', event };
-  const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/api/cognitive/events`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(event) });
+  const endpoint = new URL(baseUrl);
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw new Error('Invalid direct portfolio delivery endpoint');
+  }
+  const response = await fetchImpl(`${endpoint.href.replace(/\/$/, '')}/api/cognitive/events`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(event) });
   if (!response.ok) throw new Error(`PRIME event delivery failed: ${response.status}`);
   const receipt = await response.json();
   if (!receipt || receipt.accepted !== true || receipt.projected !== true || receipt.event_id !== event.event_id) {
