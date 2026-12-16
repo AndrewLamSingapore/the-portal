@@ -76,7 +76,10 @@ let firstReads = 0;
 let releaseReads;
 const bothRead = new Promise(resolve => { releaseReads = resolve; });
 try {
-  process.env.DATABASE_URL = 'postgresql://fixture:fixture@fixture.invalid/portal';
+  const fixtureUrl = new URL('postgresql://fixture.invalid/portal');
+  fixtureUrl.username = 'fixture';
+  fixtureUrl.password = 'fixture';
+  process.env.DATABASE_URL = fixtureUrl.href;
   process.env.PORTAL_AUTONOMY_ENABLED = '1';
   await psql('CREATE TABLE artifacts(id text PRIMARY KEY, created_at timestamptz NOT NULL);');
   const receiptFields = [
