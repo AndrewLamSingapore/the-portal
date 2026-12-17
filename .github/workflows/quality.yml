@@ -56,10 +56,20 @@ jobs:
         run: |
           docker run -d --rm --name "$PORTAL_ADMISSION_TEST_CONTAINER" --label portal.admission-test=1 --network none --memory=384m --cpus=1 --volume /var/lib/postgresql/data -e POSTGRES_HOST_AUTH_METHOD=trust postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
           trap 'docker rm -f -v "$PORTAL_ADMISSION_TEST_CONTAINER" >/dev/null 2>&1 || true' EXIT
+          # The image starts a temporary socket-only server during initdb.
+          # Require a real query against the final TCP listener inside the isolated container.
+          ready=0
           for attempt in $(seq 1 40); do
-            if docker exec "$PORTAL_ADMISSION_TEST_CONTAINER" pg_isready -U postgres; then break; fi
+            if docker exec "$PORTAL_ADMISSION_TEST_CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -Atqc 'SELECT 1' | grep -qx 1; then
+              ready=1
+              break
+            fi
             sleep 1
           done
+          if [ "$ready" -ne 1 ]; then
+            echo "Final PostgreSQL server did not become ready" >&2
+            exit 1
+          fi
           npm run test:admission:postgres
           npm run test:budget:postgres
           node scripts/hypothesis-review-postgres.mjs
