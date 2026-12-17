@@ -34,3 +34,38 @@ test('invalid and unbounded semantic scores cannot dominate search ranking', () 
   for (const score of [NaN, Infinity, -1]) assert.deepEqual(hybridSearch('genome',nodes,{semanticScorer:()=>score}),[]);
   assert.equal(hybridSearch('genome',nodes,{semanticScorer:()=>9})[0].semantic,1);
 });
+
+test('dense graphs retain the exact first 120 conceptual edges without evaluating discarded pairs', () => {
+  let comparisons = 0;
+  const items = Array.from({length: 100}, (_, i) => {
+    const concepts = ['shared'];
+    concepts.includes = function (...args) {
+      comparisons++;
+      return Array.prototype.includes.apply(this, args);
+    };
+    return {id: String(i), year: 1900 + i, concepts, connections: [{target_id: '99', type: 'EXTENDS'}]};
+  }).reverse();
+  const expected = [];
+  for (let i = 0; i < 100; i++) for (let j = i + 1; j < 100; j++) {
+    if (expected.length < 120) expected.push({from: String(i), to: String(j), type: 'CONCEPTUAL_ECHO', concepts: ['shared'], strength: .35 + .2});
+  }
+  const graph = buildKnowledgeGraph(items);
+  assert.equal(graph.nodes.length, 100);
+  assert.deepEqual(graph.edges, expected);
+  assert.equal(comparisons, 120, '4,950 possible pairs; only 120 can affect this dense graph output');
+});
+
+test('sparse graphs preserve explicit connection order, duplicate concepts and the edge cap', () => {
+  const items = [
+    {id: 'b', year: 2000, concepts: ['shared'], connections: [
+      {target_id: 'b', type: 'SELF'}, {target_id: 'missing', type: 'MISSING'},
+      ...Array.from({length: 130}, (_, i) => ({target_id: 'a', type: 'EXTENDS', concept: 'shared', reason: 'reason ' + i, confidence: .8}))
+    ]},
+    {id: 'a', year: 1900, concepts: ['shared', 'shared'], connections: []},
+  ];
+  const graph = buildKnowledgeGraph(items);
+  assert.deepEqual(graph.edges[0], {from: 'a', to: 'b', type: 'CONCEPTUAL_ECHO', concepts: ['shared', 'shared'], strength: .35 + 2 * .2});
+  assert.deepEqual(graph.edges.slice(1), Array.from({length: 119}, (_, i) => ({
+    from: 'b', to: 'a', type: 'EXTENDS', concepts: ['shared'], reason: 'reason ' + i, strength: .8
+  })));
+});
