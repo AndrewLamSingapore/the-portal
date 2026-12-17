@@ -105,11 +105,13 @@
     return `${badge(b?.status || 'PENDING', 'neutral')}<p class="obs-note">${escapeHtml(b?.notice || '')}</p>`;
   }
 
-  function renderOpenSource(source) {
+  function renderOpenSource() {
+    // These are product-owned navigation destinations, not generated content.
+    // Never let the API response supply a browser navigation URL.
     return `<ul class="obs-list">
-      <li><a href="${escapeHtml(source?.repository || '#')}" rel="noopener noreferrer" target="_blank">Repository ↗</a></li>
+      <li><a href="https://github.com/AndrewLamSingapore/the-portal" rel="noopener noreferrer" target="_blank">Repository ↗</a></li>
       <li><a href="https://github.com/AndrewLamSingapore/the-portal/blob/main/ARCHITECTURE.md" rel="noopener noreferrer" target="_blank">Architecture ↗</a></li>
-      <li><a href="${escapeHtml(source?.roadmap || '#')}" rel="noopener noreferrer" target="_blank">Development roadmap ↗</a></li>
+      <li><a href="https://github.com/AndrewLamSingapore/the-portal/issues/113" rel="noopener noreferrer" target="_blank">Development roadmap ↗</a></li>
     </ul>`;
   }
 
@@ -135,7 +137,7 @@
       section('obsFossils', 'Intellectual fossil record', '05', renderFossils(t.fossil_record)),
       section('obsAudit', 'Evidence audit centre', '06', renderAudit(t.evidence_audit)),
       section('obsBenchmark', 'Public benchmark centre', '07', renderBenchmark(t.benchmark)),
-      section('obsSource', 'Open source centre', '08', renderOpenSource(t.open_source)),
+      section('obsSource', 'Open source centre', '08', renderOpenSource()),
       section('obsParticipation', 'Public participation centre', '09', renderParticipation(t.participation))
     ].join('');
     grid.innerHTML = html + `<p class="obs-safety">Safety: actuation ${escapeHtml(safety.actuation_allowed ? 'allowed' : 'blocked')} · source mutation ${escapeHtml(safety.production_source_mutation_allowed ? 'allowed' : 'blocked')} · deployment mutation ${escapeHtml(safety.deployment_mutation_allowed ? 'allowed' : 'blocked')}.</p>`;
