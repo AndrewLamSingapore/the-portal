@@ -35,8 +35,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: AndrewLamSingapore/living-worlds
-          # Exact Living Worlds #174 candidate for isolated producer receipt acceptance.
-          ref: 5167e2da959cbd974a5a91248fb8f938641792ca
+          # Canonical Living Worlds receipt client after #174 source integration.
+          ref: 3052ec788b6c807cc5baa3ab305c3c6a1ae5ff0e
           path: mve_sources/living-worlds
           persist-credentials: false
       - name: Isolate pinned producer and consumer checkouts from Portal source checks
