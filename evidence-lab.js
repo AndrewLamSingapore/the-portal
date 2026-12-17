@@ -19,9 +19,13 @@
     return { transaction_hash: String(data.get('transaction_hash') || '').trim(), expectations };
   }
   function render(report) {
-    currentReport = report;
     const counts = { MATCH:0, MISMATCH:0, UNKNOWN:0, UNSUPPORTED:0 };
-    report.checks.forEach(item => { counts[item.result] = (counts[item.result] || 0) + 1; });
+    if (!Array.isArray(report?.checks) || report.checks.some(item =>
+      !item || typeof item.result !== 'string' || !Object.hasOwn(counts, item.result))) {
+      throw new Error('Invalid evidence result. No report was accepted.');
+    }
+    report.checks.forEach(item => { counts[item.result] += 1; });
+    currentReport = report;
     byId('summary').innerHTML = Object.entries(counts).map(([name,count]) => `<span class="result-${name.toLowerCase()}">${name} · ${count}</span>`).join('');
     byId('mandatoryNotice').textContent = report.notice;
     byId('checkRows').innerHTML = report.checks.map(item => `<tr><td data-label="Check"><span class="check-value">${escape(item.field)}<small>${escape(item.reason)}</small></span></td><td data-label="Result" class="result-${item.result.toLowerCase()}"><span class="result-value">${escape(item.result)}</span></td><td data-label="Expected"><span class="cell-value">${escape(item.expected)}</span></td><td data-label="Observed"><span class="cell-value">${escape(item.observed)}</span></td></tr>`).join('');

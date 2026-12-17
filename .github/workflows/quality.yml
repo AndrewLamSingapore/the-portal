@@ -62,6 +62,8 @@ jobs:
         run: npm run prime:authorization
       - name: Install recovery-test browser
         run: npx playwright install --with-deps chromium
+      - name: Verify Evidence Lab rendering and response boundaries
+        run: npm run smoke:evidence-lab
       - name: Verify fresh card links and homepage opening
         run: npm run smoke:card-links
       - name: Verify PRIME password recovery submission
