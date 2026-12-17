@@ -117,6 +117,7 @@ try {
   assert.ok(process.env.PORTAL_PAIRED_PRODUCER_ROOT, 'Pinned producer checkout required');
   const producerRoot = resolve(process.env.PORTAL_PAIRED_PRODUCER_ROOT);
   const { simulateScenario, asPortfolioEvent } = await import(pathToFileURL(producerRoot + '/server/services/portfolioSimulation.js'));
+  const { enqueueViaRelay, readRelayReceipt } = await import(pathToFileURL(producerRoot + '/server/services/portfolioEventClient.js'));
   const spec = { seed: 'paired-relay-fixture', iterations: 100, baseline: 10, volatility: 2 };
   const simulation = simulateScenario(spec);
   assert.deepEqual(simulateScenario(spec), simulation);
@@ -176,12 +177,37 @@ try {
     await handlePortfolioRelay({ method: req.method, query: req.query, headers: { authorization: req.authorization }, body: req.body }, res);
     return { status: res.code, body: res.body };
   };
+  // Exercise the real pinned producer transport and response validation against
+  // the real Portal handler and disposable PostgreSQL, without network access.
+  const fixtureEndpoint = 'https://portal.example.invalid/api/portfolio-relay';
+  const producerOptions = {
+    url: fixtureEndpoint, token: producerToken,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, fixtureEndpoint);
+      assert.equal(options.method, 'POST');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.headers['content-type'], 'application/json');
+      assert.equal(options.headers.authorization, 'Bearer ' + producerToken);
+      const reply = await requestEndpoint({
+        method: options.method, authorization: options.headers.authorization,
+        body: JSON.parse(options.body),
+      });
+      return { ok: reply.status >= 200 && reply.status < 300, status: reply.status,
+        json: async () => reply.body };
+    },
+  };
   const publish = (authorization, value) => requestEndpoint({
     method: 'POST', authorization, body: { action: 'publish', event: value },
   });
   assert.equal((await publish('Bearer invalid', event)).status, 401);
   assert.equal((await publish('Bearer ' + producerToken, { ...event, source: 'the-portal' })).status, 403);
   assert.equal((await publish('Bearer ' + consumerToken, event)).status, 403);
+  assert.deepEqual(await readRelayReceipt(event, producerOptions), {
+    available: false, reason: 'receipt_not_found',
+  });
+  assert.deepEqual(await enqueueViaRelay(event, producerOptions), {
+    queued: true, event_id: event.event_id, relay: true,
+  });
   const accepted = await publish('Bearer ' + producerToken, event);
   assert.deepEqual(accepted, { status: 202, body: { ok: true, queued: true, event_id: event.event_id } });
   assert.deepEqual(await publish('Bearer ' + producerToken, event), accepted);
@@ -195,6 +221,9 @@ try {
     source: event.source, evidence_level: 'E1', relay_state: 'PENDING', settled_at: null,
     receipt_scope: 'portal_relay_settlement', independent_execution_verified: false };
   assert.deepEqual(await readReceipt(producerToken), { status: 200, body: { ok: true, receipt: expectedReceipt } });
+  assert.deepEqual(await readRelayReceipt(event, producerOptions), {
+    available: true, receipt: expectedReceipt,
+  });
   assert.deepEqual(await readReceipt(foreignToken), await readReceipt(producerToken, 'missing-fixture-event'));
   assert.equal((await readReceipt(foreignToken)).status, 404);
   assert.equal((await readReceipt(consumerToken)).status, 403);
@@ -238,6 +267,20 @@ try {
     assert.deepEqual(deliveredReceipt.body.receipt, { ...expectedReceipt, relay_state: 'DELIVERED',
       settled_at: deliveredReceipt.body.receipt.settled_at });
     assert.equal((await readReceipt(foreignToken)).status, 404);
+    assert.deepEqual(await readRelayReceipt(event, producerOptions), {
+      available: true, receipt: deliveredReceipt.body.receipt,
+    });
+    assert.deepEqual(await readRelayReceipt(changed, producerOptions), {
+      available: false, reason: 'invalid_relay_receipt',
+    });
+    assert.deepEqual(await readRelayReceipt(event, producerOptions), {
+      available: true, receipt: deliveredReceipt.body.receipt,
+    });
+    assert.equal(await psql('SELECT count(*) FROM portfolio_event_outbox WHERE event_id=' + literal(event.event_id)), '1');
+    console.log(JSON.stringify({ scope: 'ISOLATED_ACTUAL_PRODUCER_CLIENT_READBACK',
+      event_id: event.event_id, correlation_id: event.correlation_id,
+      pending_to_delivered: true, wrong_correlation_denied: true,
+      repeat_read_unchanged: true, production: false }));
     console.log(JSON.stringify({ scope: 'ISOLATED_SOURCE_SCOPED_RELAY_RECEIPT',
       event_id: event.event_id, correlation_id: event.correlation_id, pending_to_delivered: true,
       foreign_receipt_denied: true, independent_execution_verified: false, production: false }));
