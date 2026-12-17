@@ -63,11 +63,15 @@ try {
     const statement = query.replace(/\$(\d+)/g, (_, index) => literal(params[Number(index)-1]));
     const isClaim = /returning outbox\.event_json,outbox\.attempts,outbox\.claim_token\s*$/i.test(query);
     const isId = /returning (?:outbox\.)?event_id\s*$/i.test(query) || /^\s*select event_id from portfolio_event_outbox where event_id=/i.test(query);
-    assert.ok(isClaim || isId || /^\s*do \$outbox\$/i.test(query), 'Unexpected fixture SQL');
+    const isReceipt = /^\s*select jsonb_build_object\(/i.test(query);
+    const isSchema = /^\s*select to_regclass\('public\.portfolio_event_outbox'\) as outbox/i.test(query);
+    assert.ok(isClaim || isId || isReceipt || isSchema || /^\s*do \$outbox\$/i.test(query), 'Unexpected fixture SQL');
     const out = await psql(statement + ';');
     const fields = isClaim
       ? [{ name: 'event_json', dataTypeID: 3802 }, { name: 'attempts', dataTypeID: 23 }, { name: 'claim_token', dataTypeID: 2950 }]
-      : isId ? [{ name: 'event_id', dataTypeID: 25 }] : [];
+      : isId ? [{ name: 'event_id', dataTypeID: 25 }]
+      : isReceipt ? [{ name: 'receipt', dataTypeID: 3802 }]
+      : isSchema ? [{ name: 'outbox', dataTypeID: 25 }] : [];
     const rows = out ? out.split('\n').map(row => row.split('\t').map(v => v === '__PORTAL_NULL__' ? null : v)) : [];
     return { ok: true, json: async () => ({ fields, rows }) };
   };
@@ -128,7 +132,8 @@ try {
   process.env.PORTFOLIO_RELAY_CLAIM_PROTOCOL = '2';
   process.env.PORTFOLIO_RELAY_CONSUMER_TOKEN = consumerToken;
   const producerToken = 'synthetic-paired-producer-fixture-only';
-  process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS = JSON.stringify({ 'game-platform': producerToken });
+  const foreignToken = 'synthetic-paired-foreign-producer-only';
+  process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS = JSON.stringify({ 'game-platform': producerToken, 'velyqua': foreignToken });
   const python = [
     'import json, tempfile, os',
     'from pathlib import Path',
@@ -183,6 +188,17 @@ try {
   const changed = { ...event, correlation_id: 'changed-fixture' };
   assert.equal((await publish('Bearer ' + producerToken, changed)).status, 409);
   assert.equal(await psql('SELECT count(*) FROM portfolio_event_outbox WHERE event_id=' + literal(event.event_id)), '1');
+  const readReceipt = (token, eventId = event.event_id) => requestEndpoint({
+    method: 'POST', authorization: 'Bearer ' + token, body: { action: 'receipt', event_id: eventId },
+  });
+  const expectedReceipt = { event_id: event.event_id, correlation_id: event.correlation_id,
+    source: event.source, evidence_level: 'E1', relay_state: 'PENDING', settled_at: null,
+    receipt_scope: 'portal_relay_settlement', independent_execution_verified: false };
+  assert.deepEqual(await readReceipt(producerToken), { status: 200, body: { ok: true, receipt: expectedReceipt } });
+  assert.deepEqual(await readReceipt(foreignToken), await readReceipt(producerToken, 'missing-fixture-event'));
+  assert.equal((await readReceipt(foreignToken)).status, 404);
+  assert.equal((await readReceipt(consumerToken)).status, 403);
+  assert.equal((await readReceipt('wrong-fixture-token')).status, 401);
   let firstAck, staleChecked = false;
   const child = spawn('python3', ['-B', '-c', python], {
     cwd: consumerRoot, env: { PATH: process.env.PATH, PYTHONPATH: consumerRoot, PAIR_TOKEN: consumerToken, PAIR_EVENT_ID: event.event_id },
@@ -216,6 +232,15 @@ try {
     assert.equal(await exited, 0);
     assert.ok(staleChecked);
     assert.equal(await psql("SELECT status||':'||attempts FROM portfolio_event_outbox WHERE event_id=" + literal(event.event_id)), 'DELIVERED:2');
+    const deliveredReceipt = await readReceipt(producerToken);
+    assert.equal(deliveredReceipt.status, 200);
+    assert.ok(Number.isFinite(Date.parse(deliveredReceipt.body.receipt.settled_at)));
+    assert.deepEqual(deliveredReceipt.body.receipt, { ...expectedReceipt, relay_state: 'DELIVERED',
+      settled_at: deliveredReceipt.body.receipt.settled_at });
+    assert.equal((await readReceipt(foreignToken)).status, 404);
+    console.log(JSON.stringify({ scope: 'ISOLATED_SOURCE_SCOPED_RELAY_RECEIPT',
+      event_id: event.event_id, correlation_id: event.correlation_id, pending_to_delivered: true,
+      foreign_receipt_denied: true, independent_execution_verified: false, production: false }));
     console.log(JSON.stringify({ scope: 'ISOLATED_THREE_REPOSITORY_RELAY', event_id: event.event_id,
       correlation_id: event.correlation_id, source: event.source, evidence_level: 'E1', durable_rows: 1,
       projections: 4, replay_attempts: 2, source_impersonation_denied: true, stale_claim_denied: true,

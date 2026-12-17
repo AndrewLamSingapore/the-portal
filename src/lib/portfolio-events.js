@@ -166,6 +166,23 @@ export async function publishPortalEvents(events, { fetchImpl = fetch } = {}) {
   return { queued, delivery };
 }
 
+// Producer-scoped observation of the existing outbox, never a new receipt store.
+export async function portfolioDeliveryReceipt(source, eventId) {
+  const sql = await database();
+  if (!sql) return { unavailable: true };
+  const schema = Boolean((await sql`select to_regclass('public.portfolio_event_outbox') as outbox`)[0]?.outbox);
+  if (!schema) return { unavailable: true };
+  const rows = await sql`select jsonb_build_object(
+    'event_id',event_id,'correlation_id',event_json->>'correlation_id',
+    'source',event_json->>'source','evidence_level',event_json->>'evidence_level',
+    'relay_state',status,'settled_at',delivered_at
+    ) as receipt from portfolio_event_outbox
+    where event_id=${eventId} and event_json->>'source'=${source}`;
+  if (!rows.length) return { receipt: null };
+  return { receipt: { ...rows[0].receipt, receipt_scope: 'portal_relay_settlement',
+    independent_execution_verified: false } };
+}
+
 export async function portfolioOutboxStatus() {
   const sql = await database();
   const empty = { counts: {}, ready: 0, oldest_ready_age_seconds: null };

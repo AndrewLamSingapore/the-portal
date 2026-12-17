@@ -54,6 +54,11 @@ try {
   Object.assign(process.env, env);
   await denied('GET', producer, {}, 403);
   await denied('POST', producer, { action: 'ack', event_ids: ['fixture-id'] }, 403);
+  await denied('POST', consumer, { action: 'receipt', event_id: 'fixture-id' }, 403);
+  await denied('POST', producer, { action: 'receipt', event_id: 'fixture-id', source: 'velyqua' }, 422);
+  for (const event_id of [null, '', 'short', [], ' fixture-id', 'x'.repeat(257)]) {
+    await denied('POST', producer, { action: 'receipt', event_id }, 422);
+  }
   await denied('POST', producer, { action: 'publish', event: { source: 'velyqua' } }, 403);
   await denied('POST', consumer, { action: 'publish', event: { source: 'authority-engine' } }, 403);
   await denied('POST', shared, { action: 'publish', event: { source: 'authority-engine' } }, 401);
@@ -75,6 +80,7 @@ try {
   Object.assign(process.env, env);
   delete process.env.DATABASE_URL;
   delete process.env.PRIME_TRUST_ABEX_RELAY_TOKEN;
+  await denied('POST', producer, { action: 'receipt', event_id: 'fixture-id' }, 503);
   for (const [method, body] of [['GET', {}], ['POST', { action: 'ack', event_ids: ['fixture-id'] }]]) {
     const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(value) { this.body = value; return this; } };
     await handlePortfolioRelay({ method, headers: { authorization: 'Bearer ' + consumer }, body }, res);
@@ -83,6 +89,7 @@ try {
   }
   delete process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS;
   delete process.env.PORTFOLIO_RELAY_CONSUMER_TOKEN;
+  await denied('POST', shared, { action: 'receipt', event_id: 'fixture-id' }, 403);
   await denied('POST', shared, { action: 'redrive' }, 503);
   await denied('POST', shared, { action: 'redrive', event_ids: ['fixture-id'] }, 503);
   for (const event_ids of [null, 'fixture-id', {}, [], [''], [' '], [' fixture-id'], [7], ['fixture-id', null], Array(101).fill('fixture-id')]) {

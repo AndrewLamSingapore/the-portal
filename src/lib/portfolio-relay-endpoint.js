@@ -1,5 +1,5 @@
 import { assertContract } from './generated/portfolio-contracts.js';
-import { acknowledgePortfolioClaims, acknowledgePortfolioEvents, claimPortfolioEvents, enqueuePortfolioEvent, portfolioOutboxStatus, redrivePortfolioEvents } from './portfolio-events.js';
+import { acknowledgePortfolioClaims, acknowledgePortfolioEvents, claimPortfolioEvents, enqueuePortfolioEvent, portfolioDeliveryReceipt, portfolioOutboxStatus, redrivePortfolioEvents } from './portfolio-events.js';
 import { relayPrincipal } from './relay-auth.js';
 
 export async function handlePortfolioRelay(req, res) {
@@ -28,6 +28,22 @@ export async function handlePortfolioRelay(req, res) {
       return res.status(405).json({ error: 'method_not_allowed' });
     }
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    if (body.action === 'receipt') {
+      // Service-to-service scope only. Shared and consumer credentials cannot
+      // read producer receipts; never accept caller-supplied source identity.
+      if (!principal.source || principal.legacy || principal.consumer) {
+        return res.status(403).json({ error: 'operation_denied' });
+      }
+      if (Object.keys(body).length !== 2 || typeof body.event_id !== 'string' ||
+          body.event_id.length < 8 || body.event_id.length > 256 ||
+          body.event_id !== body.event_id.trim()) {
+        return res.status(422).json({ error: 'invalid_event_id' });
+      }
+      const result = await portfolioDeliveryReceipt(principal.source, body.event_id);
+      if (result.unavailable) return res.status(503).json({ error: 'relay_storage_unavailable' });
+      if (!result.receipt) return res.status(404).json({ error: 'receipt_not_found' });
+      return res.status(200).json({ ok: true, receipt: result.receipt });
+    }
     if (body.action === 'publish') {
       if (!principal.legacy && (!principal.source || principal.source !== body.event?.source)) {
         return res.status(403).json({ error: 'operation_denied' });
