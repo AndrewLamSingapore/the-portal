@@ -46,6 +46,30 @@ try {
   assert.deepEqual(pageErrors, [], `browser page errors: ${pageErrors.join('; ')}`);
 
   console.log(`PASS: browser initialized (${initialized.cards} cards, ${initialized.graphNodes} graph nodes, ${initialized.system}).`);
+  // Every formerly collapsed destination must remain discoverable without interaction.
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [route, links] of [
+      ['/', ['/local-discovery', '/#howToRead', '/living', '/inhabitants', 'https://github.com/AndrewLamSingapore/the-portal']],
+      ['/observatory', ['/ai-biology', '/living', 'https://github.com/AndrewLamSingapore/the-portal']]
+    ]) {
+      await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout });
+      const nav = page.locator('.public-more-links');
+      assert.equal(await nav.count(), 1, route);
+      assert.ok(await nav.isVisible(), route);
+      assert.equal(await nav.locator('a').count(), links.length, route);
+      for (const href of links) {
+        const link = nav.locator('a[href="' + href + '"]');
+        assert.ok(await link.isVisible(), href);
+        const box = await link.boundingBox();
+        assert.ok(box && box.x >= -1 && box.x + box.width <= width + 1, href + ' fits viewport');
+      }
+      assert.equal(await page.locator('.public-header details.public-more').count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    }
+  }
+  console.log('PASS: secondary public navigation remains visible at mobile and desktop widths.');
+
 } finally {
   await browser.close();
 }
