@@ -1,5 +1,10 @@
-/* Native navigation remains usable without JavaScript. Close the extra menu on dismissal. */
+/* Mark active public navigation; all destinations remain available without JavaScript. */
 (() => {
+  document.querySelectorAll('.public-links a, .public-more-links a').forEach(link => {
+    const target = new URL(link.href);
+    if (target.origin === location.origin && target.pathname === location.pathname && !target.hash) link.setAttribute('aria-current', 'page');
+  });
+  // Retain dismissal behavior for any legacy pages still using a native menu.
   const menu = document.querySelector('.public-more');
   if (!menu) return;
   const summary = menu.querySelector('summary');
@@ -13,7 +18,4 @@
     if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
   menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { menu.open = false; }));
-  document.querySelectorAll('.public-links a').forEach(link => {
-    if (new URL(link.href).pathname === location.pathname && !new URL(link.href).hash) link.setAttribute('aria-current', 'page');
-  });
 })();
