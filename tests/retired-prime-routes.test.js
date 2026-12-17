@@ -12,8 +12,8 @@ function fakeResponse() {
   };
 }
 
-async function call(route, method = 'POST') {
-  const req = { method, query: { route }, headers: {}, body: {} };
+async function call(route, method = 'POST', headers = {}) {
+  const req = { method, query: { route }, headers, body: {} };
   const res = fakeResponse();
   await handler(req, res);
   return res.state;
@@ -27,14 +27,21 @@ test('retired PRIME experiment relay is gone, with no credentials or upstream ca
   assert.equal(outcome.headers['cache-control'], 'private, no-store, max-age=0');
 });
 
-test('retired PRIME report ingestion rejects all methods without writing', async () => {
-  for (const method of ['POST', 'GET']) {
-    const outcome = await call('prime-publish', method);
-    assert.equal(outcome.status, 410);
-    assert.equal(outcome.body.error, 'legacy_prime_publisher_retired');
-    assert.equal(outcome.body.historical_archive, 'read_only');
-    assert.equal(outcome.headers['x-robots-tag'], 'noindex, nofollow');
+test('retired PRIME report ingestion rejects all methods without writing', async t => {
+  const outbound = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('retired route must not call any upstream');
+  });
+  for (const method of ['POST', 'GET', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+    for (const headers of [{}, { authorization: 'Bearer synthetic-retired-publisher' }]) {
+      const outcome = await call('prime-publish', method, headers);
+      assert.equal(outcome.status, 410);
+      assert.equal(outcome.body.error, 'legacy_prime_publisher_retired');
+      assert.equal(outcome.body.historical_archive, 'read_only');
+      assert.equal(outcome.headers['x-robots-tag'], 'noindex, nofollow');
+      assert.equal(outcome.headers['cache-control'], 'private, no-store, max-age=0');
+    }
   }
+  assert.equal(outbound.mock.callCount(), 0);
 });
 
 test('retired ingestion does not remove the protected historical read surface', async () => {
