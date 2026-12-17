@@ -136,12 +136,13 @@ html body.public-refresh{background:#000000;color:#FFFFFF;font-size:1.0625rem;li
 .portal-home .graph .node span{left:35px;top:12px;pointer-events:none;}
 
 /* Keep secondary destinations in the normal layout; no disclosure or overlay. */
-.public-header:has(.public-more-links){position:relative;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;}
+/* The observatory does not load the homepage's global border-box reset. */
+.public-header:has(.public-more-links){box-sizing:border-box;position:relative;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:4px 24px;max-width:100%;}
 .public-header:has(.public-more-links) .public-brand{grid-column:1;grid-row:1;}
 .public-header:has(.public-more-links) .lang-host{grid-column:2;grid-row:1;}
-.public-header:has(.public-more-links) .public-links,.public-more-links{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:stretch;gap:4px 20px;min-width:0;width:100%;}
+.public-header:has(.public-more-links) .public-links,.public-more-links{box-sizing:border-box;grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:stretch;gap:4px 20px;min-width:0;max-width:100%;width:100%;}
 .public-header:has(.public-more-links) .public-links{grid-row:2;}
 .public-more-links{grid-row:3;border-top:1px solid var(--public-line);padding-top:4px;}
-.public-header:has(.public-more-links) .public-links a,.public-more-links a{display:flex;align-items:center;min-height:44px;font-size:1rem;line-height:1.4;white-space:normal;overflow-wrap:anywhere;color:#B3B3B3;text-decoration:none;}
+.public-header:has(.public-more-links) .public-links a,.public-more-links a{box-sizing:border-box;display:flex;align-items:center;min-width:0;max-width:100%;min-height:44px;font-size:1rem;line-height:1.4;white-space:normal;overflow-wrap:anywhere;color:#B3B3B3;text-decoration:none;}
 .public-more-links a:hover,.public-more-links a[aria-current="page"]{color:var(--public-gold);}
-@media(max-width:680px){.public-header:has(.public-more-links) .public-links,.public-more-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;}}
+@media(max-width:680px){.public-header:has(.public-more-links){column-gap:8px;}.public-header:has(.public-more-links) .public-links,.public-more-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;}}
