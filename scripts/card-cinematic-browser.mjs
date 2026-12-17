@@ -209,20 +209,24 @@ try {
         if (!await main.evaluate(node => node.contains(document.activeElement))) await page.keyboard.press('Tab');
         assert.ok(await main.evaluate(node => node.contains(document.activeElement)), 'skip did not advance focus into main');
       });
-      await check(device + ' More menu exposes each link and restores state', async () => {
-        const more = page.locator('.public-more');
-        const summary = more.locator('summary');
-        assert.equal(await more.evaluate(node => node.open), false);
-        await summary.click();
-        assert.equal(await more.evaluate(node => node.open), true);
-        const links = more.locator('nav a');
-        assert.equal(await links.count(), 5);
-        for (const link of await links.all()) {
-          assert.ok((await link.innerText()).trim(), 'menu link must be named');
+      await check(device + ' secondary navigation exposes each destination without disclosure', async () => {
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
+        const nav = page.locator('.public-more-links');
+        assert.equal(await nav.count(), 1);
+        assert.equal(await page.locator('.public-header details.public-more').count(), 0);
+        const expected = ['/local-discovery', '/#howToRead', '/living', '/inhabitants', 'https://github.com/AndrewLamSingapore/the-portal'];
+        assert.equal(await nav.locator('a').count(), expected.length);
+        for (const href of expected) {
+          const link = nav.locator('a[href="' + href + '"]');
+          assert.equal(await link.count(), 1, href);
+          assert.ok(await link.isVisible(), href + ' is visible without interaction');
+          assert.ok((await link.innerText()).trim(), 'navigation link must be named');
           await link.click({ trial: true, timeout: 3000 });
+          await link.focus();
+          assert.ok(await link.evaluate(node => node === document.activeElement), href + ' is keyboard focusable');
         }
-        await summary.click();
-        assert.equal(await more.evaluate(node => node.open), false);
+        assert.ok(await nav.isVisible(), 'navigation remains exposed');
       });
       await check(device + ' public card drawer closes via pointer and Escape and restores focus', async () => {
         await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
