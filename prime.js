@@ -141,9 +141,19 @@ function renderReports(reports) {
     list.innerHTML = '<li class="muted">No reports are visible to this identity yet.</li>';
     return;
   }
-  list.innerHTML = reports.map((report) => `<li><a href="/reports?id=${encodeURIComponent(report.id)}">
-    <strong>${String(report.objective).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</strong>
-    <span class="muted">${report.status} \u00b7 ${report.visibility} \u00b7 ${new Date(report.created_at).toISOString().slice(0, 10)}</span></a></li>`).join('');
+  list.replaceChildren(...reports.map(report => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = '/reports?id=' + encodeURIComponent(report.id);
+    const objective = document.createElement('strong');
+    objective.textContent = String(report.objective ?? '');
+    const metadata = document.createElement('span');
+    metadata.className = 'muted';
+    metadata.textContent = `${report.status} · ${report.visibility} · ${new Date(report.created_at).toISOString().slice(0, 10)}`;
+    link.append(objective, metadata);
+    item.append(link);
+    return item;
+  }));
 }
 
 /** Updates the password with the recovery session. Always reports its outcome. */

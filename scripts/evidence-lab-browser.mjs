@@ -82,6 +82,20 @@ try {
     }
     assert.equal(errors.length,0,errors.join('\n'));
     if (process.env.PORTAL_EVIDENCE_SCREENSHOT && viewport.width === 390) await page.screenshot({path:process.env.PORTAL_EVIDENCE_SCREENSHOT,fullPage:true});
+    // A malformed synthetic response must be rejected before HTML or an export is accepted.
+    for (const result of ['<span data-render-probe>fixture</span>', '__proto__', 'constructor']) {
+      const respond = route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ checks: [{ result }] })
+      });
+      await page.route('**/api/evidence-lab', respond);
+      await page.locator('#verifyButton').click();
+      await page.locator('#labState.error').waitFor();
+      assert.match(await page.locator('#labState').textContent(), /Invalid evidence result/);
+      assert.equal(await page.locator('#results').isVisible(), false);
+      assert.equal(await page.locator('[data-render-probe]').count(), 0);
+      await page.unroute('**/api/evidence-lab', respond);
+    }
     await page.close();
   }
   console.log('PASS: Evidence Lab browser → API → checker → report journey verified on desktop and iPhone viewports.');

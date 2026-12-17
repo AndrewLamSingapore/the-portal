@@ -168,7 +168,7 @@ async function openPage(viewport, options = {}) {
       body: JSON.stringify({
         identity: { display_name: 'Synthetic Owner', role: 'OWNER', person_key: 'synthetic' },
         reports: options.privateMarker
-          ? [{ id: 'synthetic-report', objective: PRIVATE_MARKER, status: 'VERIFIED', visibility: 'OWNER', created_at: '2026-09-22T00:00:00Z' }]
+          ? [{ id: 'synthetic-report', objective: PRIVATE_MARKER, status: options.renderProbe ? '<span data-report-probe>fixture</span>' : 'VERIFIED', visibility: options.renderProbe ? '<b data-report-probe>member</b>' : 'OWNER', created_at: '2026-09-22T00:00:00Z' }]
           : [],
       }),
     });
@@ -271,6 +271,16 @@ const liveSession = (overrides = {}) => ({
 const bothViewports = Object.keys(VIEWPORTS);
 
 for (const viewportName of bothViewports) {
+  await scenario('private report metadata is rendered as literal text', viewportName, async (page, seen, context) => {
+    await seedSession(context, liveSession());
+    await page.goto(`${base}/prime`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-state="ready"]:not([hidden])');
+    const list = page.locator('#reportList');
+    assert.match(await list.textContent(), /<span data-report-probe>fixture<\/span>/);
+    assert.match(await list.textContent(), /<b data-report-probe>member<\/b>/);
+    assert.equal(await page.locator('[data-report-probe]').count(), 0);
+  }, { privateMarker: true, renderProbe: true });
+
   await scenario('a recovery link renders the set-password step and keeps it out of the URL', viewportName, async (page, seen) => {
     const response = await openRecovery(page);
     assertPolicyAllowsIdentity(response, 'recovery render');
