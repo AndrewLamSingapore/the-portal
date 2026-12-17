@@ -225,6 +225,8 @@ try {
         assert.equal(await more.evaluate(node => node.open), false);
       });
       await check(device + ' public card drawer closes via pointer and Escape and restores focus', async () => {
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
         const card = page.locator('#grid button[data-id]').first();
         const drawer = page.locator('#drawer');
         const close = page.locator('#closeDrawer');
@@ -241,6 +243,8 @@ try {
         }
       });
       await check(device + ' graph drawer restores focus to the redrawn node', async () => {
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
         const node = page.locator('#graph button[data-node]').first();
         const drawer = page.locator('#drawer');
         const close = page.locator('#closeDrawer');
@@ -289,6 +293,8 @@ try {
         }
       });
       for (const href of ['/ai-biology','/evidence-lab']) {
+        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#grid .card', { timeout: 6000 });
         await check(device + ' actual navigation to ' + href, async () => {
           const response = await Promise.all([
             page.waitForResponse(response => response.request().isNavigationRequest() && new URL(response.url()).pathname === href),
@@ -297,9 +303,9 @@ try {
           assert.equal(response[0].status(), 200);
           assert.equal(new URL(page.url()).pathname, href);
         });
-        await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#grid .card', { timeout: 6000 });
       }
+      await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#grid .card', { timeout: 6000 });
       await check(device + ' fresh homepage opens immediately and offers an optional opening', async () => {
         assert.equal(await page.locator('#portalCinematic').evaluate(node => node.hidden), true);
         assert.equal(await page.evaluate(() => sessionStorage.getItem('portal-cinematic-seen')), null);
