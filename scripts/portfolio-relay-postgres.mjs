@@ -3,9 +3,10 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { neonConfig } from '@neondatabase/serverless';
 import { handlePortfolioRelay } from '../src/lib/portfolio-relay-endpoint.js';
-import { portalEvent, claimPortfolioEvents, acknowledgePortfolioClaims, acknowledgePortfolioEvents, redrivePortfolioEvents } from '../src/lib/portfolio-events.js';
+import { claimPortfolioEvents, acknowledgePortfolioClaims, acknowledgePortfolioEvents, redrivePortfolioEvents } from '../src/lib/portfolio-events.js';
 
 // Reuse the existing network-isolated, task-owned PostgreSQL CI container.
 const container = process.env.PORTAL_ADMISSION_TEST_CONTAINER;
@@ -61,7 +62,7 @@ try {
     const { query, params } = JSON.parse(request.body);
     const statement = query.replace(/\$(\d+)/g, (_, index) => literal(params[Number(index)-1]));
     const isClaim = /returning outbox\.event_json,outbox\.attempts,outbox\.claim_token\s*$/i.test(query);
-    const isId = /returning (?:outbox\.)?event_id\s*$/i.test(query);
+    const isId = /returning (?:outbox\.)?event_id\s*$/i.test(query) || /^\s*select event_id from portfolio_event_outbox where event_id=/i.test(query);
     assert.ok(isClaim || isId || /^\s*do \$outbox\$/i.test(query), 'Unexpected fixture SQL');
     const out = await psql(statement + ';');
     const fields = isClaim
@@ -109,16 +110,25 @@ try {
   assert.ok(process.env.PORTAL_PAIRED_CONSUMER_ROOT, 'Pinned consumer checkout required');
   const consumerRoot = resolve(process.env.PORTAL_PAIRED_CONSUMER_ROOT);
   assert.ok(readFileSync(consumerRoot + '/app/portfolio_relay.py', 'utf8').includes('claim_protocol'));
-  const event = portalEvent('portal.experiment.completed', { synthetic: true, observation_available: false },
-    { eventId: 'paired-fixture', evidenceLevel: 'E1', provenance: ['synthetic:paired-relay'] });
-  await psql('INSERT INTO portfolio_event_outbox(event_id,event_json) VALUES(' + literal(event.event_id) + ',' + literal(JSON.stringify(event)) + '::jsonb);');
+  assert.ok(process.env.PORTAL_PAIRED_PRODUCER_ROOT, 'Pinned producer checkout required');
+  const producerRoot = resolve(process.env.PORTAL_PAIRED_PRODUCER_ROOT);
+  const { simulateScenario, asPortfolioEvent } = await import(pathToFileURL(producerRoot + '/server/services/portfolioSimulation.js'));
+  const spec = { seed: 'paired-relay-fixture', iterations: 100, baseline: 10, volatility: 2 };
+  const simulation = simulateScenario(spec);
+  assert.deepEqual(simulateScenario(spec), simulation);
+  const event = asPortfolioEvent(simulation, 'paired-living-worlds-fixture');
+  assert.equal(event.source, 'game-platform');
+  assert.equal(event.evidence_level, 'E1');
+  assert.equal(event.payload.authoritative, false);
+  assert.equal(event.payload.real_world_proof, false);
   const relayKeys = ['PORTFOLIO_RELAY_CLAIM_PROTOCOL', 'PORTFOLIO_RELAY_CONSUMER_TOKEN', 'PORTFOLIO_RELAY_PRODUCER_TOKENS', 'PORTFOLIO_RELAY_TOKEN', 'PRIME_TRUST_ABEX_RELAY_TOKEN'];
   const relaySaved = Object.fromEntries(relayKeys.map(k => [k, process.env[k]]));
   const consumerToken = 'synthetic-paired-consumer-fixture-only';
   for (const key of relayKeys) delete process.env[key];
   process.env.PORTFOLIO_RELAY_CLAIM_PROTOCOL = '2';
   process.env.PORTFOLIO_RELAY_CONSUMER_TOKEN = consumerToken;
-  process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS = '{}';
+  const producerToken = 'synthetic-paired-producer-fixture-only';
+  process.env.PORTFOLIO_RELAY_PRODUCER_TOKENS = JSON.stringify({ 'game-platform': producerToken });
   const python = [
     'import json, tempfile, os',
     'from pathlib import Path',
@@ -146,6 +156,11 @@ try {
     '    assert poller.pull_once() == {"claimed": 1, "ingested": 1, "acknowledged": 1}',
     '    assert poller.pull_once() == {"claimed": 0, "ingested": 0, "acknowledged": 0}',
     '    assert len(fabric.recent()) == 1',
+    '    accepted = fabric.recent()[0]',
+    '    assert accepted["event_id"] == os.environ["PAIR_EVENT_ID"]',
+    '    assert accepted["correlation_id"] == "paired-living-worlds-fixture"',
+    '    assert accepted["source"] == "game-platform" and accepted["evidence_level"] == "E1"',
+    '    assert accepted["payload"]["authoritative"] is False and accepted["payload"]["real_world_proof"] is False',
     '    with fabric.connect() as db:',
     "        assert db.execute(\"SELECT count(*) FROM event_projections WHERE status='projected'\").fetchone()[0] == 4",
     '    with fabric.memory.connect() as db:',
@@ -156,9 +171,21 @@ try {
     await handlePortfolioRelay({ method: req.method, query: req.query, headers: { authorization: req.authorization }, body: req.body }, res);
     return { status: res.code, body: res.body };
   };
+  const publish = (authorization, value) => requestEndpoint({
+    method: 'POST', authorization, body: { action: 'publish', event: value },
+  });
+  assert.equal((await publish('Bearer invalid', event)).status, 401);
+  assert.equal((await publish('Bearer ' + producerToken, { ...event, source: 'the-portal' })).status, 403);
+  assert.equal((await publish('Bearer ' + consumerToken, event)).status, 403);
+  const accepted = await publish('Bearer ' + producerToken, event);
+  assert.deepEqual(accepted, { status: 202, body: { ok: true, queued: true, event_id: event.event_id } });
+  assert.deepEqual(await publish('Bearer ' + producerToken, event), accepted);
+  const changed = { ...event, correlation_id: 'changed-fixture' };
+  assert.equal((await publish('Bearer ' + producerToken, changed)).status, 409);
+  assert.equal(await psql('SELECT count(*) FROM portfolio_event_outbox WHERE event_id=' + literal(event.event_id)), '1');
   let firstAck, staleChecked = false;
   const child = spawn('python3', ['-B', '-c', python], {
-    cwd: consumerRoot, env: { PATH: process.env.PATH, PYTHONPATH: consumerRoot, PAIR_TOKEN: consumerToken },
+    cwd: consumerRoot, env: { PATH: process.env.PATH, PYTHONPATH: consumerRoot, PAIR_TOKEN: consumerToken, PAIR_EVENT_ID: event.event_id },
     stdio: ['pipe', 'pipe', 'inherit'], timeout: 60000,
   });
   const exited = new Promise((resolveExit, reject) => {
@@ -173,7 +200,7 @@ try {
       if (req.method === 'POST' && !firstAck) {
         firstAck = req.body;
         assert.equal(firstAck.claims.length, 1);
-        await psql("UPDATE portfolio_event_outbox SET next_attempt_at=now()-interval '1 second' WHERE event_id='paired-fixture';");
+        await psql("UPDATE portfolio_event_outbox SET next_attempt_at=now()-interval '1 second' WHERE event_id=" + literal(event.event_id));
         reply = { status: 503, body: { error: 'synthetic_interruption_before_settlement' } };
       } else {
         reply = await requestEndpoint(req);
@@ -188,8 +215,11 @@ try {
     }
     assert.equal(await exited, 0);
     assert.ok(staleChecked);
-    assert.equal(await psql("SELECT status||':'||attempts FROM portfolio_event_outbox WHERE event_id='paired-fixture';"), 'DELIVERED:2');
-    console.log('PASS paired actual consumer, interrupted ACK, stale claim denial and single durable projection');
+    assert.equal(await psql("SELECT status||':'||attempts FROM portfolio_event_outbox WHERE event_id=" + literal(event.event_id)), 'DELIVERED:2');
+    console.log(JSON.stringify({ scope: 'ISOLATED_THREE_REPOSITORY_RELAY', event_id: event.event_id,
+      correlation_id: event.correlation_id, source: event.source, evidence_level: 'E1', durable_rows: 1,
+      projections: 4, replay_attempts: 2, source_impersonation_denied: true, stale_claim_denied: true,
+      conflicting_replay_denied: true, production: false }));
   } finally {
     child.stdin.end();
     if (child.exitCode === null) child.kill();

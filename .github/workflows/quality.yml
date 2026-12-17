@@ -29,12 +29,19 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: AndrewLamSingapore/orqevia
-          ref: 65988ffe39d282f6ff9c12715ec31ca82bcd42f6
+          ref: a11a76a585b0ae98703995d4cb8d7f63452cbcaa
           path: mve_sources/orqevia
           persist-credentials: false
-      - name: Isolate pinned consumer checkout from Portal source checks
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: AndrewLamSingapore/living-worlds
+          ref: 29e0741d179f5fd2b4ad51cfe89a9e70f651981c
+          path: mve_sources/living-worlds
+          persist-credentials: false
+      - name: Isolate pinned producer and consumer checkouts from Portal source checks
         run: |
           mv mve_sources/orqevia "$RUNNER_TEMP/orqevia-paired-consumer"
+          mv mve_sources/living-worlds "$RUNNER_TEMP/living-worlds-paired-producer"
           rmdir mve_sources
       - run: npm ci
       - run: node --check inhabitants.js && node --check scripts/inhabitants-smoke.mjs
@@ -45,6 +52,7 @@ jobs:
         env:
           PORTAL_ADMISSION_TEST_CONTAINER: abex-portal-admission-ci
           PORTAL_PAIRED_CONSUMER_ROOT: ${{ runner.temp }}/orqevia-paired-consumer
+          PORTAL_PAIRED_PRODUCER_ROOT: ${{ runner.temp }}/living-worlds-paired-producer
         run: |
           docker run -d --rm --name "$PORTAL_ADMISSION_TEST_CONTAINER" --label portal.admission-test=1 --network none --memory=384m --cpus=1 --volume /var/lib/postgresql/data -e POSTGRES_HOST_AUTH_METHOD=trust postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
           trap 'docker rm -f -v "$PORTAL_ADMISSION_TEST_CONTAINER" >/dev/null 2>&1 || true' EXIT
