@@ -47,13 +47,17 @@ try {
 
   console.log(`PASS: browser initialized (${initialized.cards} cards, ${initialized.graphNodes} graph nodes, ${initialized.system}).`);
   // Every formerly collapsed destination must remain discoverable without interaction.
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [route, links] of [
       ['/', ['/local-discovery', '/#howToRead', '/living', '/inhabitants', 'https://github.com/AndrewLamSingapore/the-portal']],
       ['/observatory', ['/ai-biology', '/living', 'https://github.com/AndrewLamSingapore/the-portal']]
     ]) {
       await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout });
+      await page.evaluate(() => document.fonts.ready);
+      const header = page.locator('.public-header');
+      const headerBox = await header.boundingBox();
+      assert.ok(headerBox && headerBox.x >= -1 && headerBox.x + headerBox.width <= width + 1, `${route} ${width}px header: ${JSON.stringify(headerBox)}`);
       const nav = page.locator('.public-more-links');
       assert.equal(await nav.count(), 1, route);
       assert.ok(await nav.isVisible(), route);
@@ -62,7 +66,7 @@ try {
         const link = nav.locator('a[href="' + href + '"]');
         assert.ok(await link.isVisible(), href);
         const box = await link.boundingBox();
-        assert.ok(box && box.x >= -1 && box.x + box.width <= width + 1, href + ' fits viewport');
+        assert.ok(box && box.x >= -1 && box.x + box.width <= width + 1, `${route} ${width}px ${href} fits viewport: ${JSON.stringify(box)}`);
       }
       assert.equal(await page.locator('.public-header details.public-more').count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
