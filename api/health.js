@@ -1,3 +1,4 @@
+import { evidenceSchemaReady, publicParticipationReady, experimentResultSchemaReady } from '../lib/readiness-probes.js';
 import { relayPrincipal } from '../src/lib/relay-auth.js';
 import { db, findArtifacts, hasDatabase } from '../lib/db.js';
 import { handlePortalSpine } from '../lib/spine-endpoint.js';
@@ -86,22 +87,17 @@ export default async function handler(req, res) {
   const relayConfigured = relayPrincipal(undefined).configured;
   if (!database) return res.status(503).json({ ok: false, database: false, archive: false, generation_configured: generation, local_conceptual_generation: true, portfolio_relay: false, schema_version: null, product_version: PRODUCT_VERSION, revision });
   try {
-    const sql = db();
-    const [artifacts, columns, participation, resultSchema, outboxStatus] = await Promise.all([
+    const [artifacts, evidenceSchema, publicParticipation, experimentResultSchema, outboxStatus] = await Promise.all([
       findArtifacts({ limit: 1 }),
-      sql`select column_name from information_schema.columns where table_schema='public' and table_name='artifacts'`,
-      sql`select to_regclass('public.artifact_verdicts') as verdicts`,
-      sql`select to_regclass('public.experiment_results') as results`,
+      evidenceSchemaReady(),
+      publicParticipationReady(),
+      experimentResultSchemaReady(),
       // Optional integration probes must not change public Portal readiness.
       portfolioOutboxStatus().catch(() => ({
         configured: true, available: false, schema: null,
         counts: null, ready: null, oldest_ready_age_seconds: null,
       })),
     ]);
-    const availableColumns = new Set(columns.map(row => row.column_name));
-    const evidenceSchema = ['evidence_level', 'sources', 'relationships', 'experiment', 'connections', 'lifecycle', 'current_phase', 'recurrence_conditions', 'realization_signal'].every(column => availableColumns.has(column));
-    const publicParticipation = Boolean(participation[0]?.verdicts);
-    const experimentResultSchema = Boolean(resultSchema[0]?.results);
     const authenticatedResultWriting = Boolean(process.env.PORTAL_RESULT_TOKEN);
     const archive = artifacts.length > 0;
     const ok = archive && evidenceSchema && publicParticipation && experimentResultSchema && authenticatedResultWriting;
