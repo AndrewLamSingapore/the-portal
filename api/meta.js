@@ -192,12 +192,8 @@ async function handlePrimeExperiment(req, res) {
 async function handleExperimentResult(req, res) {
   if (!allow(req, res, 'POST')) return;
   const expected = process.env.PORTAL_RESULT_TOKEN || '';
-  if (!expected) return res.status(503).json({ error: 'PRIME result authentication is not configured' });
-  const header = String(req.headers?.authorization || '');
-  const supplied = header.toLowerCase().startsWith('bearer ') ? header.slice(7) : '';
-  const left = Buffer.from(expected);
-  const right = Buffer.from(supplied);
-  if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) {
+  if (!expected) return res.status(503).json({ error: 'Experiment result authentication is not configured' });
+  if (!bearerMatches(req, expected)) {
     return res.status(401).json({ error: 'Invalid integration token' });
   }
   if (!hasDatabase()) return res.status(503).json({ error: 'Archive unavailable' });
