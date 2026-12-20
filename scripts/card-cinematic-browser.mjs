@@ -54,7 +54,7 @@ const server = createServer((request, response) => {
   if (url.pathname === '/api/health') return json({ ok: true, product_version: '6.5.0' });
   if (url.pathname === '/api/trial') return json({ counts: { FAILED: 0, TOO_EARLY: 0, ARRIVED_QUIETLY: 0 } });
   if (url.pathname.startsWith('/api/')) return json({ error: 'unexpected fixture endpoint' }, 404);
-  const publicRoutes = { '/ai-biology': 'ai-biology.html', '/evidence-lab': 'evidence-lab.html' };
+  const publicRoutes = { '/local-discovery': 'local-discovery.html', '/local-discovery-zh': 'local-discovery-zh.html', '/ai-biology': 'ai-biology.html', '/evidence-lab': 'evidence-lab.html' };
   const relative = url.pathname === '/' || url.pathname.startsWith('/card/') ? 'index.html' : (publicRoutes[url.pathname] || url.pathname.slice(1));
   const target = path.resolve(root, relative);
   if (!target.startsWith(root + path.sep)) return json({ error: 'invalid path' }, 400);
@@ -105,6 +105,30 @@ try {
     const page = await context.newPage();
     page.on('pageerror', error => runtimeErrors.push(error.message));
     return { context, page };
+  }
+  for (const width of [320, 390, 768, 1440]) {
+    for (const route of ['/local-discovery', '/local-discovery-zh']) {
+      const { context, page } = await freshPage({ width, height: 900 });
+      try {
+        await check('public discovery visibility ' + route + ' ' + width, async () => {
+        const response = await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 15000 });
+        assert.equal(response?.status(), 200);
+        assert.equal(new URL(page.url()).origin, new URL(base).origin);
+        assert.ok(await page.locator('h1').first().isVisible());
+        assert.equal(await page.locator('main details').count(), 0);
+        const concealed = await page.locator('main').evaluate(root => [...root.querySelectorAll('h1,h2,h3,h4,p,li,dt,dd,label,figcaption')].filter(el => {
+          if (!el.textContent.trim() || el.closest('.sr-only,.visually-hidden,svg')) return false;
+          for (let n=el;n;n=n.parentElement) {
+            const s=getComputedStyle(n);
+            if (n.hidden || n.getAttribute('aria-hidden')==='true' || s.display==='none' || ['hidden','collapse'].includes(s.visibility) || s.contentVisibility==='hidden' || Number(s.opacity)===0) return true;
+          }
+          return false;
+        }).map(el=>el.textContent.trim().slice(0,100)));
+        assert.deepEqual(concealed, [], 'Concealed public discovery content');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        });
+      } finally { await context.close(); }
+    }
   }
   for (const [device, viewport] of Object.entries({
     desktop: { width: 1440, height: 1000 }, mobile: { width: 390, height: 844 },
