@@ -6,6 +6,7 @@ export async function verifyPublicDiscovery(page, base, route, timeout = 15000) 
   assert.equal(new URL(page.url()).origin, new URL(base).origin);
   assert.ok(await page.locator('h1').first().isVisible());
   assert.equal(await page.locator('main details').count(), 0);
+  const verifyVisible = async () => {
   const concealed = await page.locator('main').evaluate(root => [...root.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,dt,dd,label,figcaption')].filter(el => {
     if (!el.textContent.trim() || el.closest('.sr-only,.visually-hidden,svg')) return false;
     for (let n=el;n;n=n.parentElement) {
@@ -16,4 +17,27 @@ export async function verifyPublicDiscovery(page, base, route, timeout = 15000) 
   }).map(el=>el.textContent.trim().slice(0,100)));
   assert.deepEqual(concealed, [], 'Concealed public discovery content');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  };
+  await verifyVisible();
+  const chinese = route.endsWith('-zh');
+  const seed = page.locator('#seed');
+  const submit = page.locator('#local-form button[type="submit"]');
+  const results = page.locator('#local-results');
+  const exportButton = page.locator('#local-export');
+  let previous;
+  for (const question of chinese ? ['城市如何减少水资源浪费？','植物如何适应干旱？'] : ['How can cities reduce water waste?', 'How do plants adapt to drought?']) {
+    await seed.fill(question);
+    await submit.click();
+    await results.locator('article').first().waitFor({ state: 'visible', timeout });
+    assert.ok(await exportButton.isEnabled(), 'Local export must be enabled after calculation');
+    const output = await results.innerText();
+    assert.ok(output.trim().length > 0);
+    if (previous !== undefined) assert.notEqual(output, previous, 'Changed input must change the result');
+    previous = output;
+    assert.match(await page.locator('#local-status').innerText(), chinese ? /模型调用次数：0。档案匹配数：0/ : /Model calls: 0\. Archive matches: 0/);
+    await verifyVisible();
+  }
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout }), exportButton.click()]);
+  assert.equal(download.suggestedFilename(), 'portal-local-concept.json');
+  assert.equal(await download.failure(), null);
 }
