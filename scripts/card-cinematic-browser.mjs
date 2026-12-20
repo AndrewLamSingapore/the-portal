@@ -1,3 +1,4 @@
+import { verifyPublicDiscovery } from './public-discovery-visibility.mjs';
 /**
  * Fresh card links must be usable before any first-visit opening animation.
  * Real client/assets + deployment headers, local deterministic API fixtures.
@@ -54,7 +55,7 @@ const server = createServer((request, response) => {
   if (url.pathname === '/api/health') return json({ ok: true, product_version: '6.5.0' });
   if (url.pathname === '/api/trial') return json({ counts: { FAILED: 0, TOO_EARLY: 0, ARRIVED_QUIETLY: 0 } });
   if (url.pathname.startsWith('/api/')) return json({ error: 'unexpected fixture endpoint' }, 404);
-  const publicRoutes = { '/ai-biology': 'ai-biology.html', '/evidence-lab': 'evidence-lab.html' };
+  const publicRoutes = { '/local-discovery': 'local-discovery.html', '/local-discovery-zh': 'local-discovery-zh.html', '/ai-biology': 'ai-biology.html', '/evidence-lab': 'evidence-lab.html' };
   const relative = url.pathname === '/' || url.pathname.startsWith('/card/') ? 'index.html' : (publicRoutes[url.pathname] || url.pathname.slice(1));
   const target = path.resolve(root, relative);
   if (!target.startsWith(root + path.sep)) return json({ error: 'invalid path' }, 400);
@@ -105,6 +106,16 @@ try {
     const page = await context.newPage();
     page.on('pageerror', error => runtimeErrors.push(error.message));
     return { context, page };
+  }
+  for (const width of [320, 390, 768, 1440]) {
+    for (const route of ['/local-discovery', '/local-discovery-zh']) {
+      const { context, page } = await freshPage({ width, height: 900 });
+      try {
+        await check('public discovery visibility ' + route + ' ' + width, async () => {
+          await verifyPublicDiscovery(page, base, route);
+        });
+      } finally { await context.close(); }
+    }
   }
   for (const [device, viewport] of Object.entries({
     desktop: { width: 1440, height: 1000 }, mobile: { width: 390, height: 844 },

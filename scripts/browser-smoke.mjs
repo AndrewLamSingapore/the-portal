@@ -1,3 +1,4 @@
+import { verifyPublicDiscovery } from './public-discovery-visibility.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -73,6 +74,19 @@ try {
     }
   }
   console.log('PASS: secondary public navigation remains visible at mobile and desktop widths.');
+  // Use a fresh anonymous context: a protected preview share must not certify production.
+  if (!process.env.VERCEL_SHARE_URL) {
+    for (const width of [320, 390, 768, 1440]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      try {
+        const visitor = await context.newPage();
+        for (const route of ['/local-discovery', '/local-discovery-zh']) {
+          await verifyPublicDiscovery(visitor, base, route, timeout);
+        }
+      } finally { await context.close(); }
+    }
+  }
+
 
 } finally {
   await browser.close();
