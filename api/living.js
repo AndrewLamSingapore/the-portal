@@ -143,13 +143,19 @@ async function readLiving(req, res) {
 
 export default async function handler(req, res) {
   headers(res);
-  if (req.method === 'GET' && req.query?.route === 'portfolio-events') {
+  const route = req.query?.route;
+  if (route === 'portfolio-events') {
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
     const expected=process.env.CRON_SECRET||process.env.PORTFOLIO_OUTBOX_TOKEN;
     if(!expected)return res.status(503).json({error:'outbox_authorization_not_configured'});
     if(req.headers?.authorization!==`Bearer ${expected}`)return res.status(401).json({error:'unauthorized'});
     const result=await deliverPortfolioOutbox({limit:50});
     return res.status(result.reason?503:200).json({ok:!result.reason,...result});
   }
+  if (route !== undefined) return res.status(404).json({ error: 'Route not found' });
   if (!isLivingEnabled()) return res.status(404).json({ error: 'Living Observatory disabled' });
   if (req.method === 'POST') return observe(req, res);
   if (req.method === 'GET') return readLiving(req, res);
