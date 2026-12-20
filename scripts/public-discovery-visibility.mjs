@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 export async function verifyPublicDiscovery(page, base, route, timeout = 15000) {
   const response = await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout });
@@ -24,8 +25,13 @@ export async function verifyPublicDiscovery(page, base, route, timeout = 15000) 
   const submit = page.locator('#local-form button[type="submit"]');
   const results = page.locator('#local-results');
   const exportButton = page.locator('#local-export');
-  let previous;
+  let previous, lastQuestion;
+  const requests = [];
+  const observe = request => requests.push({ method: request.method(), url: request.url() });
+  page.on('request', observe);
+  try {
   for (const question of chinese ? ['城市如何减少水资源浪费？','植物如何适应干旱？'] : ['How can cities reduce water waste?', 'How do plants adapt to drought?']) {
+    lastQuestion = question;
     await seed.fill(question);
     await submit.click();
     await results.locator('article').first().waitFor({ state: 'visible', timeout });
@@ -40,4 +46,15 @@ export async function verifyPublicDiscovery(page, base, route, timeout = 15000) 
   const [download] = await Promise.all([page.waitForEvent('download', { timeout }), exportButton.click()]);
   assert.equal(download.suggestedFilename(), 'portal-local-concept.json');
   assert.equal(await download.failure(), null);
+  const artifact = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(artifact.format, 'portal.local-conceptual-artifact.v1');
+  assert.equal(artifact.title, lastQuestion);
+  assert.equal(artifact.generation_mode, 'DETERMINISTIC_LOCAL');
+  assert.equal(artifact.model_calls, 0);
+  assert.equal(artifact.archive_matches, 0);
+  assert.deepEqual(artifact.sources, []);
+  assert.equal(artifact.persistence, 'visitor-export-only');
+  assert.ok(artifact.hypotheses.length > 0 && artifact.hypotheses.every(h => h.performed === false));
+  assert.deepEqual(requests, [], 'Local calculation and export must not initiate network requests');
+  } finally { page.off('request', observe); }
 }
