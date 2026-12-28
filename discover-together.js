@@ -3,7 +3,17 @@
 
   const $ = id => document.getElementById(id);
   let liveTimer = null;
-  let replyParentId = null;
+  let activeRoom = null;
+  const isCurrent = session => activeRoom === session;
+
+  // Delegate replies through the stable room view: polling replaces message nodes.
+  $('roomView').addEventListener('click', event => {
+    const button = event.target.closest?.('[data-parent]');
+    if (!button || !activeRoom?.ready || !$('tgMessagesList')?.contains(button)) return;
+    activeRoom.replyParentId = button.getAttribute('data-parent');
+    $('replyText').focus();
+    status($('replyStatus'), 'Replying to a message.');
+  });
 
   function messageMarkup(message) {
     const kind = message.author_kind === 'ai' ? 'ai' : message.author_kind === 'system' ? 'system' : 'human';
@@ -50,11 +60,17 @@
   }
 
   async function openRoom(id) {
+    const session = { id, ready: false, polling: false, submitting: false, facilitating: false, replyParentId: null };
+    activeRoom = session;
+    clearInterval(liveTimer);
+    $('roomView').hidden = true;
     try {
       const response = await fetch(`/api/rooms?id=${encodeURIComponent(id)}`, { headers: { 'cache-control': 'no-cache' } });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Room unavailable.');
+      if (!isCurrent(session)) return;
       const room = payload.room;
+      if (room?.id !== id) throw new Error('Room identity could not be verified.');
       const messages = payload.messages || [];
       const facilitation = payload.facilitation || {};
       const messagesHtml = messages.map(messageMarkup).join('');
@@ -79,58 +95,67 @@
           <button type="submit">POST</button>
           <p class="tg-status" id="replyStatus" role="status" aria-live="polite"></p>
         </form>`;
+      session.ready = true;
       $('roomView').hidden = false;
-      clearInterval(liveTimer);
-      liveTimer = setInterval(() => refreshLive(id), 15000);
-      $('tgMessagesList').querySelectorAll('[data-parent]').forEach(button => {
-        button.addEventListener('click', () => {
-          replyParentId = button.getAttribute('data-parent');
-          $('replyText').focus();
-          status($('replyStatus'), 'Replying to a message.');
-        });
-      });
+      liveTimer = setInterval(() => refreshLive(session), 15000);
       $('aiFacilitate').addEventListener('click', async () => {
+        if (!isCurrent(session) || session.facilitating) return;
+        session.facilitating = true;
         status($('facilitateStatus'), 'Synthesising discussion…');
-        const result = await fetch('/api/rooms/facilitate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ room_id: id })
-        });
-        const payload = await result.json().catch(() => ({}));
-        if (!result.ok) { status($('facilitateStatus'), payload.error || 'Facilitator unavailable.'); return; }
-        status($('facilitateStatus'), payload.generation === 'MODEL_ORIGINATED' ? 'AI synthesis ready.' : 'Deterministic synthesis ready (model unavailable or over budget).');
-        openRoom(id);
+        try {
+          const result = await fetch('/api/rooms/facilitate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ room_id: id })
+          });
+          const payload = await result.json().catch(() => ({}));
+          if (!isCurrent(session)) return;
+          if (!result.ok) { status($('facilitateStatus'), payload.error || 'Facilitator unavailable.'); return; }
+          status($('facilitateStatus'), payload.generation === 'MODEL_ORIGINATED' ? 'AI synthesis ready.' : 'Deterministic synthesis ready (model unavailable or over budget).');
+          openRoom(id);
+        } catch {
+          if (isCurrent(session)) status($('facilitateStatus'), 'Facilitator unavailable. Try again.');
+        } finally { session.facilitating = false; }
       });
       $('replyForm').addEventListener('submit', async event => {
         event.preventDefault();
+        if (!isCurrent(session) || session.submitting) return;
         const text = $('replyText').value.trim();
         if (text.length < 2) { status($('replyStatus'), 'Enter your contribution first.'); return; }
         if (!$('replyConsent').checked) { status($('replyStatus'), 'Consent is required before anything is retained.'); return; }
-        const result = await fetch('/api/rooms/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ room_id: id, text, consent: true, parent_id: replyParentId })
-        });
-        const reply = await result.json().catch(() => ({}));
-        if (!result.ok) { status($('replyStatus'), reply.error || 'Could not post.'); return; }
-        status($('replyStatus'), reply.duplicate ? 'Already posted.' : 'Posted. Refreshing…');
-        replyParentId = null;
-        openRoom(id);
+        session.submitting = true;
+        try {
+          const result = await fetch('/api/rooms/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ room_id: id, text, consent: true, parent_id: session.replyParentId })
+          });
+          const reply = await result.json().catch(() => ({}));
+          if (!isCurrent(session)) return;
+          if (!result.ok) { status($('replyStatus'), reply.error || 'Could not post.'); return; }
+          status($('replyStatus'), reply.duplicate ? 'Already posted.' : 'Posted. Refreshing…');
+          openRoom(id);
+        } catch {
+          if (isCurrent(session)) status($('replyStatus'), 'Contribution could not be confirmed. Check the room before retrying.');
+        } finally { session.submitting = false; }
       });
       $('roomView').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {
-      status($('tgStatus'), error.message);
+      if (isCurrent(session)) status($('tgStatus'), error.message);
     }
   }
 
-  async function refreshLive(id) {
+  async function refreshLive(session) {
+    if (!isCurrent(session) || !session.ready || session.polling) return;
+    session.polling = true;
+    const id = session.id;
     try {
       const response = await fetch(`/api/rooms?id=${encodeURIComponent(id)}`, { headers: { 'cache-control': 'no-cache' } });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) return;
+      if (!response.ok || !isCurrent(session) || payload.room?.id !== id) return;
       const list = $('tgMessagesList');
       const facilitator = $('tgFacilitator');
-      if (!list || !facilitator) { clearInterval(liveTimer); return; }
+      if (!list || !facilitator) return;
       const messages = payload.messages || [];
       const facilitation = payload.facilitation || {};
       list.innerHTML = messages.length ? messages.map(messageMarkup).join('') : '<li class="tg-empty">No messages yet.</li>';
@@ -141,7 +166,7 @@
         <p class="tg-disclosure">${escapeHtml(facilitation.disclosure || '')}</p>`;
     } catch {
       // transient network errors are ignored; the next poll retries
-    }
+    } finally { session.polling = false; }
   }
 
   $('createRoomForm').addEventListener('submit', async event => {
