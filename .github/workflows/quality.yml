@@ -76,6 +76,7 @@ jobs:
           node scripts/hypothesis-review-postgres.mjs
           node scripts/living-engine-postgres.mjs
           node scripts/portfolio-relay-postgres.mjs
+          node scripts/discovery-rooms-postgres.mjs
       - run: npm run synthetic:result
       - name: Verify the PRIME authorization contract
         run: npm run prime:authorization
