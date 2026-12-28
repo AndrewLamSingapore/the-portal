@@ -101,9 +101,8 @@ async function readLiving(req, res) {
     generationMode: 'DETERMINISTIC_FALLBACK',
     history: result.population
   });
-  const certifiedVerdict = noveltyBenchmark?.passed && benchmarkRun?.state?.verdict?.passed
-    ? benchmarkRun.state.verdict
-    : decisive.verdict;
+  const certified = noveltyBenchmark?.passed === true;
+  const certifiedVerdict = certified ? benchmarkRun.state.verdict : decisive.verdict;
   const experimentSummary = {
     total: generations.reduce((count, generation) => count + generation.experiments.length, 0),
     extinctions: generations.flatMap(generation => generation.extinct),
@@ -127,7 +126,7 @@ async function readLiving(req, res) {
     decisive_experiment: {
       protocol: decisive.protocol,
       verdict: certifiedVerdict,
-      acceptance_source: noveltyBenchmark?.passed ? 'REPLAY_VERIFIED_CLEANROOM_CERTIFICATE' : 'CURRENT_DETERMINISTIC_OBSERVATORY'
+      acceptance_source: certified ? 'REPLAY_VERIFIED_CLEANROOM_CERTIFICATE' : 'CURRENT_DETERMINISTIC_OBSERVATORY'
     },
     novelty_benchmark: noveltyBenchmark,
     tool_registry: TOOL_REGISTRY,
