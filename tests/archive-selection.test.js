@@ -24,7 +24,7 @@ async function fixture(rows, run, configured = true) {
   const originalFetch = globalThis.fetch;
   const originalNeonFetch = neonConfig.fetchFunction;
   const queries = [];
-  if (configured) process.env.DATABASE_URL = 'postgresql://fixture:fixture@fixture.invalid/portal';
+  if (configured) process.env.DATABASE_URL = 'postgresql://fixture@fixture.invalid/portal';
   else delete process.env.DATABASE_URL;
   globalThis.fetch = async () => { throw new Error('Real network forbidden in archive fixture'); };
   neonConfig.fetchFunction = async (_url, options) => {
