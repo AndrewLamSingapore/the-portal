@@ -53,7 +53,10 @@ for (const page of pages) {
     .map((match) => match[0])
     .filter((tag) => /href=["']https?:\/\//.test(tag));
   assert.equal(externalStyles.length, 0, `${page} links an external stylesheet that style-src blocks`);
-  if (page === 'prime.html' || page === 'reports.html') {
+  if (page === 'googleaae2737458b66300.html') {
+    // Google ownership verification is an exact text response, not a navigable page.
+    assert.equal(html, 'google-site-verification: googleaae2737458b66300.html');
+  } else if (page === 'prime.html' || page === 'reports.html') {
     // These noindex ORQEVIA pages own their icon; the public Portal keeps its SVG.
     const icon = '/assets/brands/orqevia/orqevia.svg';
     assert.ok(html.includes(`<link rel="icon" type="image/svg+xml" href="${icon}">`), `${page} declares its private-page mark`);
