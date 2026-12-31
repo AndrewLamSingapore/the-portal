@@ -1,4 +1,5 @@
 import { verifyPublicDiscovery } from './public-discovery-visibility.mjs';
+import { EXPERIMENT_PROTOCOL } from '../lib/decisive-protocol.js';
 /**
  * Fresh card links must be usable before any first-visit opening animation.
  * Real client/assets + deployment headers, local deterministic API fixtures.
@@ -410,7 +411,12 @@ try {
         assert.deepEqual(observed, {good:'SUPPORTED',bad:false,number:false,inherited:false,changed:false});
       });
       await page.route('**/api/living', route => route.fulfill({json:{
-        result:{}, cognition:{}, decisive_experiment:{verdict:{}},
+        result:{}, cognition:{metacognition:{should_act:false}},
+        safety:{actuation_allowed:false,production_source_mutation_allowed:false,production_database_writes_allowed:false,deployment_mutation_allowed:false},
+        decisive_experiment:{protocol:EXPERIMENT_PROTOCOL,verdict:{
+          protocol_id:EXPERIMENT_PROTOCOL.id,blind:true,score:0,passed:false,provisional:true,
+          criteria:Object.fromEntries(EXPERIMENT_PROTOCOL.required.map(key=>[key,false])),
+        }},
         generations:[{generation:'<b data-untrusted-fixture>generation</b>',fossil_count:'<b data-untrusted-fixture>fossils</b>'}],
       }}));
       await page.goto(base+'/living.html', {waitUntil:'domcontentloaded'});
