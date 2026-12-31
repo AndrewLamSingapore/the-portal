@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { PRODUCT_VERSION } from '../lib/product-version.js';
-import { runDecisiveExperiment } from '../lib/decisive-experiment.js';
+import { runDecisiveExperiment, EXPERIMENT_PROTOCOL } from '../lib/decisive-experiment.js';
 import { LayeredMemory, runExecutiveCycle } from '../lib/living-intelligence.js';
 import { recoverNoveltyCertificate } from '../lib/novelty-benchmark.js';
 import { SANDBOX_SEED } from '../lib/living-sandbox.js';
@@ -88,6 +88,23 @@ const certificate = recoverNoveltyCertificate({
   }
 }, SANDBOX_SEED.observations);
 assert.equal(certificate.passed, true, 'the persisted certificate must be replay-verifiable');
+
+// A legacy or malformed record may retain its provenance, but must not be
+// promoted using a historical passed flag when any individual gate fails.
+const recover = (verdict, clean_room=true) => recoverNoveltyCertificate({
+  id: 'CERTIFICATE-REGRESSION-FIXTURE',
+  state: { clean_room, generation_mode: 'MODEL_ORIGINATED', origin_audit: originAudit, initial_population: candidates, verdict }
+}, SANDBOX_SEED.observations);
+for (const key of EXPERIMENT_PROTOCOL.required) {
+  for (const value of [false, 'true', undefined]) {
+    assert.notEqual(recover({...trial.verdict,criteria:{...trial.verdict.criteria,[key]:value}})?.passed,true, 'reject invalid criterion: '+key);
+  }
+}
+for (const override of [{protocol_id:'UNKNOWN'}, {blind:false}, {score:.99}, {provisional:true}, {passed:'true'}]) {
+  assert.notEqual(recover({...trial.verdict,...override})?.passed,true,'reject contradictory certificate '+JSON.stringify(override));
+}
+assert.equal(recover(trial.verdict,'true'),null,'clean-room marker must be boolean');
+
 
 const certifiedCycle = runExecutiveCycle({
   goal: 'Challenge possibilities with a discriminating observation.',
