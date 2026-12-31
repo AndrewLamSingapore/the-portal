@@ -1,3 +1,4 @@
+import {mountFeedback} from './vendor/task-feedback/web.mjs';
 (function () {
   'use strict';
 
@@ -16,6 +17,7 @@
   const submit = $('discoverySubmit');
   const surprise = $('discoverySurprise');
   const status = $('discoveryStatus');
+  const feedback = mountFeedback(status);
   const result = $('discoveryResult');
   const cabinet = $('discoveryCabinet');
 
@@ -31,16 +33,12 @@
   }
 
   function setStatus(message, kind) {
-    status.textContent = message;
-    status.className = 'discovery-status' + (kind ? ' is-' + kind : '');
     status.hidden = false;
+    feedback.update({state:kind === 'error' ? 'failed' : kind === 'ok' ? 'completed' : kind === 'running' ? 'running' : 'idle',
+      detail:kind === 'error' ? '' : message, failure:kind === 'error' ? message : '',
+      recovery:kind === 'error' ? 'Your input is still here. Review it before submitting again.' : ''});
   }
-
-  function clearStatus() {
-    status.textContent = '';
-    status.hidden = true;
-    status.className = 'discovery-status';
-  }
+  function clearStatus() { feedback.update({state:'idle'}); status.hidden = true; }
 
   function badge(label, kind) {
     return `<span class="ds-badge ds-${kind}">${escapeHtml(label)}</span>`;
@@ -279,7 +277,7 @@
     clearStatus();
     submit.disabled = true;
     surprise.disabled = true;
-    setStatus('Following your idea through the Portal…', null);
+    setStatus('Following your idea through the Portal…', 'running');
     const body = { query };
     const aiToggle = $('discoveryAI');
     if (aiToggle?.checked) body.mode = 'ai';
